@@ -1,7 +1,7 @@
 import os
 import math
-import requests
 import time
+import requests
 from datetime import datetime, timedelta, timezone
 from flask import Flask, render_template, jsonify
 
@@ -12,23 +12,31 @@ BASE_URL = "https://api.football-data.org/v4"
 HEADERS = {"X-Auth-Token": API_KEY}
 
 STANDINGS_CACHE = {}
+TEAM_FORM_CACHE = {}
+H2H_CACHE = {}
 
 # ==========================================
-# FONCTIONS REQUÊTES
+# FONCTIONS REQUÊTES & CACHE
 # ==========================================
+
+def api_get(endpoint, params=None, timeout=8):
+    if not API_KEY:
+        return None
+    try:
+        req = requests.get(f"{BASE_URL}{endpoint}", headers=HEADERS, params=params, timeout=timeout)
+        if req.status_code == 200:
+            return req.json()
+    except Exception as e:
+        print(f"Erreur API {endpoint}: {e}")
+    return None
 
 def fetch_matches_from_api(date_from, date_to):
     params = {
         "dateFrom": date_from.strftime("%Y-%m-%d"),
         "dateTo": date_to.strftime("%Y-%m-%d")
     }
-    try:
-        req = requests.get(f"{BASE_URL}/matches", headers=HEADERS, params=params, timeout=10)
-        if req.status_code == 200:
-            return req.json().get("matches", [])
-    except Exception as e:
-        print(f"Erreur API /matches: {e}")
-    return []
+    data = api_get("/matches", params=params, timeout=10)
+    return data.get("matches", []) if data else []
 
 def get_league_standings(competition_id):
     now = time.time()
@@ -37,183 +45,410 @@ def get_league_standings(competition_id):
         if now - timestamp < 3600:
             return cached_data
 
-    try:
-        url = f"{BASE_URL}/competitions/{competition_id}/standings"
-        req = requests.get(url, headers=HEADERS, timeout=6)
-        if req.status_code == 200:
-            standings_data = req.json().get("standings", [])
-            STANDINGS_CACHE[competition_id] = (standings_data, now)
-            return standings_data
-    except Exception as e:
-        print(f"Erreur extraction classement (Compétition {competition_id}): {e}")
-    
+    data = api_get(f"/competitions/{competition_id}/standings", timeout=6)
+    if data:
+        standings_data = data.get("standings", [])
+        STANDINGS_CACHE[competition_id] = (standings_data, now)
+        return standings_data
     return []
 
+def get_team_recent_matches(team_id, limit=6):
+    now = time.time()
+    if team_id in TEAM_FORM_CACHE:
+        cached_data, timestamp = TEAM_FORM_CACHE[team_id]
+        if now - timestamp < 3600:
+            return cached_data
+
+    data = api_get(f"/teams/{team_id}/matches", params={"status": "FINISHED", "limit": limit}, timeout=6)
+    matches = data.get("matches", []) if data else []
+    TEAM_FORM_CACHE[team_id] = (matches, now)
+    return matches
+
+def get_match_h2h(match_id):
+    now = time.time()
+    if match_id in H2H_CACHE:
+        cached_data, timestamp = H2H_CACHE[match_id]
+        if now - timestamp < 7200:
+            return cached_data
+
+    data = api_get(f"/matches/{match_id}/head2head", params={"limit": 5}, timeout=6)
+    matches = data.get("matches", []) if data else []
+    H2H_CACHE[match_id] = (matches, now)
+    return matches
+
 # ==========================================
-# SYSTÈME MULTI-AGENTS IA POUR L'ANALYSE
+# SYSTÈME MULTI-AGENTS (MÉTHODE "LE BRIEF")
 # ==========================================
 
-class PatternExtractionAgent:
-    """AGENT IA 1 : Détection des motifs de performance et de dynamique d'équipe"""
-    def extract_team_patterns(self, home_stats, away_stats):
-        h_played = max(1, home_stats.get("playedGames", 1))
-        a_played = max(1, away_stats.get("playedGames", 1))
+class FormAndPatternAgent:
+    """AGENT 1 : Analyse de la forme récente, séries de buts et dynamique"""
+    def analyze_team_form(self, team_id, season_stats):
+        recent = get_team_recent_matches(team_id, limit=6)
+        played = max(1, season_stats.get("playedGames", 1))
+        season_gf = season_stats.get("goalsFor", 0) / played
+        season_ga = season_stats.get("goalsAgainst", 0) / played
 
-        # Attaque et Défense par match
-        h_attack = home_stats.get("goalsFor", 0) / h_played
-        h_defense = home_stats.get("goalsAgainst", 0) / h_played
-        a_attack = away_stats.get("goalsFor", 0) / a_played
-        a_defense = away_stats.get("goalsAgainst", 0) / a_played
+        if not recent:
+            return {
+                "has_recent": False,
+                "attack_rate": season_gf,
+                "defense_rate": season_ga,
+                "form_string": season_stats.get("form", "N/A"),
+                "wins_last5": 0,
+                "winless_streak": 0,
+                "low_scoring_streak": 0,
+                "notes": []
+            }
 
-        # Calcul xG projeté
-        lambda_home = max(0.4, h_attack * (a_defense / 1.1 if a_defense > 0 else 1.0))
-        lambda_away = max(0.4, a_attack * (h_defense / 1.1 if h_defense > 0 else 1.0))
+        wins = 0
+        winless = 0
+        low_scoring = 0
+        gf_sum = 0
+        ga_sum = 0
+        form_chars = []
+
+        # Trier du plus récent au plus ancien
+        sorted_recent = sorted(recent, key=lambda x: x.get("utcDate", ""), reverse=True)[:5]
+
+        for idx, m in enumerate(sorted_recent):
+            score = m.get("score", {}).get("fullTime", {})
+            h_g = score.get("home")
+            a_g = score.get("away")
+            if h_g is None or a_g is None:
+                continue
+
+            is_home = m.get("homeTeam", {}).get("id") == team_id
+            gf = h_g if is_home else a_g
+            ga = a_g if is_home else h_g
+
+            gf_sum += gf
+            ga_sum += ga
+
+            if gf <= 1:
+                low_scoring += 1
+
+            if gf > ga:
+                wins += 1
+                form_chars.append("V")
+            elif gf == ga:
+                form_chars.append("N")
+                if idx == winless:
+                    winless += 1
+            else:
+                form_chars.append("D")
+                if idx == winless:
+                    winless += 1
+
+        n = max(1, len(form_chars))
+        recent_gf = gf_sum / n
+        recent_ga = ga_sum / n
+
+        # Pondération 55% forme récente / 45% saison
+        blended_attack = (recent_gf * 0.55) + (season_gf * 0.45)
+        blended_defense = (recent_ga * 0.55) + (season_ga * 0.45)
+
+        notes = []
+        if wins >= 4:
+            notes.append(f"Excellente dynamique ({wins} victoires sur les {n} derniers matchs)")
+        if winless >= 4:
+            notes.append(f"Série négative en cours ({winless} matchs sans victoire)")
+        if low_scoring >= 4:
+            notes.append(f"Attaque prudente ({low_scoring}/{n} matchs récents avec 1 but max)")
+        if recent_ga >= 2.2:
+            notes.append(f"Défense friable récemment ({round(recent_ga, 1)} buts encaissés/match)")
+
+        return {
+            "has_recent": True,
+            "attack_rate": blended_attack,
+            "defense_rate": blended_defense,
+            "form_string": "-".join(form_chars),
+            "wins_last5": wins,
+            "winless_streak": winless,
+            "low_scoring_streak": low_scoring,
+            "notes": notes
+        }
+
+class ContextAndH2HAgent:
+    """AGENT 2 : Contexte compétition (Coupe vs Championnat), H2H et détection de pièges"""
+    def evaluate_context(self, match_raw, home_stats, away_stats, home_form, away_form, is_fallback):
+        comp_type = match_raw.get("competition", {}).get("type", "LEAGUE")
+        is_cup = comp_type == "CUP"
+        match_id = match_raw.get("id")
+
+        h2h_matches = get_match_h2h(match_id) if match_id else []
+        home_id = match_raw.get("homeTeam", {}).get("id")
+        away_id = match_raw.get("awayTeam", {}).get("id")
+
+        h2h_home_wins = 0
+        h2h_away_wins = 0
+        h2h_draws = 0
+
+        for hm in h2h_matches:
+            sc = hm.get("score", {}).get("fullTime", {})
+            hg, ag = sc.get("home"), sc.get("away")
+            if hg is None or ag is None:
+                continue
+            hm_home_id = hm.get("homeTeam", {}).get("id")
+            if hg == ag:
+                h2h_draws += 1
+            elif (hg > ag and hm_home_id == home_id) or (ag > hg and hm_home_id == away_id):
+                h2h_home_wins += 1
+            else:
+                h2h_away_wins += 1
+
+        warnings = []
+        trap_penalty = 0.0
+
+        if is_cup:
+            warnings.append("Match de Coupe : risque de rotation d'effectif et motivation accrue du petit poucet")
+            trap_penalty += 7.0
+
+        if is_fallback:
+            warnings.append("Écart de division ou classement incomplet : prudence sur l'écart réel")
+            trap_penalty += 6.0
 
         pos_diff = away_stats.get("position", 10) - home_stats.get("position", 10)
 
+        # Détection de piège H2H (outsider qui domine les confrontations directes)
+        if pos_diff >= 3 and h2h_away_wins >= 2 and h2h_away_wins > h2h_home_wins:
+            warnings.append(f"Piège H2H : l'outsider a remporté {h2h_away_wins} des {len(h2h_matches)} dernières confrontations")
+            trap_penalty += 8.0
+        elif pos_diff <= -3 and h2h_home_wins >= 2 and h2h_home_wins > h2h_away_wins:
+            warnings.append(f"Piège H2H : l'équipe à domicile pose problème au favori ({h2h_home_wins} victoires H2H)")
+            trap_penalty += 8.0
+
+        # Détection de méforme du favori
+        if pos_diff >= 4 and home_form["winless_streak"] >= 3:
+            warnings.append("Favori domicile en panne de résultats récents")
+            trap_penalty += 7.0
+        if pos_diff <= -4 and away_form["winless_streak"] >= 3:
+            warnings.append("Favori extérieur en difficulté récemment")
+            trap_penalty += 7.0
+
+        h2h_summary = f"{h2h_home_wins}V - {h2h_draws}N - {h2h_away_wins}D" if h2h_matches else "Aucun historique récent"
+
         return {
-            "lambda_home": lambda_home,
-            "lambda_away": lambda_away,
+            "is_cup": is_cup,
+            "comp_type": comp_type,
             "pos_diff": pos_diff,
-            "h_attack": h_attack,
-            "a_attack": a_attack
+            "h2h_summary": h2h_summary,
+            "warnings": warnings,
+            "trap_penalty": trap_penalty
         }
 
 class PoissonProbabilityAgent:
-    """AGENT IA 2 : Moteur probabiliste (Loi de Poisson pour Score Exact & BTTS)"""
-    def compute_poisson_matrix(self, lambda_home, lambda_away):
+    """AGENT 3 : Moteur probabiliste (Loi de Poisson étendue)"""
+    def compute(self, lambda_home, lambda_away):
         def poisson_pmf(k, lamb):
             return (math.pow(lamb, k) * math.exp(-lamb)) / math.factorial(k)
 
-        matrix = {}
         max_prob = 0.0
         best_score = (1, 0)
-
+        home_win_prob = 0.0
+        draw_prob = 0.0
+        away_win_prob = 0.0
         btts_prob = 0.0
         over15_prob = 0.0
         over25_prob = 0.0
+        under35_prob = 0.0
 
-        for h_goals in range(6):
-            for a_goals in range(6):
-                p_h = poisson_pmf(h_goals, lambda_home)
-                p_a = poisson_pmf(a_goals, lambda_away)
-                p_joint = p_h * p_a
+        for h in range(7):
+            for a in range(7):
+                p = poisson_pmf(h, lambda_home) * poisson_pmf(a, lambda_away)
+                if p > max_prob:
+                    max_prob = p
+                    best_score = (h, a)
 
-                if p_joint > max_prob:
-                    max_prob = p_joint
-                    best_score = (h_goals, a_goals)
+                if h > a:
+                    home_win_prob += p
+                elif h == a:
+                    draw_prob += p
+                else:
+                    away_win_prob += p
 
-                if h_goals > 0 and a_goals > 0:
-                    btts_prob += p_joint
-
-                if (h_goals + a_goals) > 1.5:
-                    over15_prob += p_joint
-
-                if (h_goals + a_goals) > 2.5:
-                    over25_prob += p_joint
+                if h > 0 and a > 0:
+                    btts_prob += p
+                if (h + a) > 1.5:
+                    over15_prob += p
+                if (h + a) > 2.5:
+                    over25_prob += p
+                if (h + a) < 3.5:
+                    under35_prob += p
 
         return {
             "exact_score": f"{best_score[0]} - {best_score[1]}",
+            "home_win_prob": round(home_win_prob * 100, 1),
+            "draw_prob": round(draw_prob * 100, 1),
+            "away_win_prob": round(away_win_prob * 100, 1),
+            "prob_1x": round((home_win_prob + draw_prob) * 100, 1),
+            "prob_x2": round((away_win_prob + draw_prob) * 100, 1),
             "btts_prediction": "Oui" if btts_prob >= 0.52 else "Non",
             "btts_prob": round(btts_prob * 100, 1),
             "over15_prob": round(over15_prob * 100, 1),
-            "over25_prob": round(over25_prob * 100, 1)
+            "over25_prob": round(over25_prob * 100, 1),
+            "under35_prob": round(under35_prob * 100, 1)
         }
 
-class MultiMarketDecisionAgent:
-    """AGENT IA 3 : Décisionnaire principal et synthétiseur de confiance multi-marchés"""
-    def evaluate(self, patterns, poisson_data):
-        l_h = patterns["lambda_home"]
-        l_a = patterns["lambda_away"]
-        pos_diff = patterns["pos_diff"]
+class BriefDecisionAgent:
+    """AGENT 4 : Synthèse façon 'Le Brief' (Verdict, Conviction & Arguments)"""
+    def decide(self, home_name, away_name, home_form, away_form, context, poisson):
+        trap_penalty = context["trap_penalty"]
+        is_cup = context["is_cup"]
+        pos_diff = context["pos_diff"]
 
-        # 1. Sélection du pronostic principal (Double Chance ou Over/Under)
-        if pos_diff >= 3 or l_h >= l_a + 0.6:
-            main_pick = "1X (Double Chance Domicile)"
-            confidence = min(98.0, 81.0 + (pos_diff * 1.4) + (l_h * 3.5))
-        elif pos_diff <= -3 or l_a >= l_h + 0.6:
-            main_pick = "X2 (Double Chance Extérieur)"
-            confidence = min(98.0, 81.0 + (abs(pos_diff) * 1.4) + (l_a * 3.5))
-        elif (l_h + l_a) >= 2.3:
-            main_pick = "Plus de 1.5 Buts dans le match"
-            confidence = min(96.0, 78.0 + ((l_h + l_a) * 4.5))
+        # Choix du marché principal inspiré de la logique de la vidéo
+        if poisson["under35_prob"] >= 82.0 and (home_form["low_scoring_streak"] >= 3 or away_form["low_scoring_streak"] >= 3 or trap_penalty >= 7.0):
+            main_pick = "Moins de 3.5 Buts"
+            base_conf = poisson["under35_prob"] - (trap_penalty * 0.5)
+        elif poisson["prob_1x"] >= 76.0 and pos_diff >= 3:
+            main_pick = f"Qualification / 1X ({home_name})" if is_cup else f"1X ({home_name} ou Nul)"
+            base_conf = poisson["prob_1x"] - trap_penalty
+        elif poisson["prob_x2"] >= 76.0 and pos_diff <= -3:
+            main_pick = f"Qualification / X2 ({away_name})" if is_cup else f"X2 ({away_name} ou Nul)"
+            base_conf = poisson["prob_x2"] - trap_penalty
+        elif poisson["over15_prob"] >= 78.0:
+            main_pick = "Plus de 1.5 Buts"
+            base_conf = poisson["over15_prob"] - (trap_penalty * 0.6)
         else:
-            main_pick = "Moins de 3.5 Buts dans le match"
-            confidence = 74.0
+            main_pick = "Moins de 3.5 Buts"
+            base_conf = max(65.0, poisson["under35_prob"] - trap_penalty)
 
-        # 2. Pronostic Buts alternatif (Over 1.5 / Over 2.5)
-        if poisson_data["over25_prob"] >= 58.0:
-            goals_pick = "Plus de 2.5 Buts"
+        confidence = round(max(55.0, min(91.0, base_conf)), 1)
+
+        # Niveau de conviction exact de la vidéo
+        if confidence >= 80.0 and trap_penalty == 0:
+            conviction_level = "Je suis sûr"
+            conviction_code = "HIGH"
+        elif confidence >= 72.0 and trap_penalty <= 7.0:
+            conviction_level = "Je le sens bien"
+            conviction_code = "MEDIUM"
         else:
-            goals_pick = "Plus de 1.5 Buts"
+            conviction_level = "Un petit doute"
+            conviction_code = "CAUTION"
+
+        # Construction des points clés du Brief
+        brief_points = []
+        if home_form["notes"]:
+            brief_points.append(f"{home_name} : {home_form['notes'][0]}")
+        if away_form["notes"]:
+            brief_points.append(f"{away_name} : {away_form['notes'][0]}")
+        if context["h2h_summary"] != "Aucun historique récent":
+            brief_points.append(f"Face-à-face récent : {context['h2h_summary']}")
+        for w in context["warnings"]:
+            brief_points.append(f"Point de vigilance : {w}")
+        if not brief_points:
+            brief_points.append(f"Équilibre statistique favorable ({poisson['prob_1x']}% 1X vs {poisson['prob_x2']}% X2)")
+
+        goals_pick = "Plus de 2.5 Buts" if poisson["over25_prob"] >= 58.0 else (
+            "Moins de 3.5 Buts" if poisson["under35_prob"] >= 80.0 else "Plus de 1.5 Buts"
+        )
 
         return {
             "main_prediction": main_pick,
-            "confidence": round(confidence, 1),
-            "exact_score": poisson_data["exact_score"],
-            "btts": poisson_data["btts_prediction"],
+            "confidence": confidence,
+            "conviction_level": conviction_level,
+            "conviction_code": conviction_code,
+            "brief_points": brief_points[:4],
+            "warnings": context["warnings"],
+            "h2h_summary": context["h2h_summary"],
+            "exact_score": poisson["exact_score"],
+            "btts": poisson["btts_prediction"],
             "goals_pick": goals_pick,
-            "over15_prob": poisson_data["over15_prob"],
-            "over25_prob": poisson_data["over25_prob"]
+            "probabilities": {
+                "1": poisson["home_win_prob"],
+                "N": poisson["draw_prob"],
+                "2": poisson["away_win_prob"],
+                "1X": poisson["prob_1x"],
+                "X2": poisson["prob_x2"],
+                "over15": poisson["over15_prob"],
+                "over25": poisson["over25_prob"],
+                "under35": poisson["under35_prob"],
+                "btts": poisson["btts_prob"]
+            }
         }
 
-# Initialisation des Agents IA
-pattern_agent = PatternExtractionAgent()
+# Initialisation des Agents
+form_agent = FormAndPatternAgent()
+context_agent = ContextAndH2HAgent()
 poisson_agent = PoissonProbabilityAgent()
-decision_agent = MultiMarketDecisionAgent()
+brief_agent = BriefDecisionAgent()
 
-def run_prediction_pipeline(home_id, away_id, competition_id):
-    standings = get_league_standings(competition_id)
-    
+def run_prediction_pipeline(match_raw):
+    home_team = match_raw.get("homeTeam", {})
+    away_team = match_raw.get("awayTeam", {})
+    home_id = home_team.get("id")
+    away_id = away_team.get("id")
+    comp_id = match_raw.get("competition", {}).get("id")
+
+    standings = get_league_standings(comp_id)
     home_stats = None
     away_stats = None
 
     for table_group in standings:
-        table = table_group.get("table", [])
-        for entry in table:
-            team_id = entry.get("team", {}).get("id")
-            if team_id == home_id:
+        for entry in table_group.get("table", []):
+            tid = entry.get("team", {}).get("id")
+            if tid == home_id:
                 home_stats = entry
-            elif team_id == away_id:
+            elif tid == away_id:
                 away_stats = entry
 
+    is_fallback = False
     if not home_stats or not away_stats:
-        # Repli sécurisé si l'équipe n'est pas encore enregistrée
-        home_stats = {"playedGames": 10, "goalsFor": 12, "goalsAgainst": 10, "position": 8}
-        away_stats = {"playedGames": 10, "goalsFor": 10, "goalsAgainst": 12, "position": 10}
+        is_fallback = True
+        home_stats = home_stats or {"playedGames": 10, "goalsFor": 13, "goalsAgainst": 11, "position": 8}
+        away_stats = away_stats or {"playedGames": 10, "goalsFor": 11, "goalsAgainst": 13, "position": 10}
 
-    # Pipeline d'analyse séquentielle par les agents IA
-    patterns = pattern_agent.extract_team_patterns(home_stats, away_stats)
-    poisson_res = poisson_agent.compute_poisson_matrix(patterns["lambda_home"], patterns["lambda_away"])
-    final_analysis = decision_agent.evaluate(patterns, poisson_res)
+    home_form = form_agent.analyze_team_form(home_id, home_stats)
+    away_form = form_agent.analyze_team_form(away_id, away_stats)
+    context = context_agent.evaluate_context(match_raw, home_stats, away_stats, home_form, away_form, is_fallback)
 
-    conf = final_analysis["confidence"]
-    if conf < 69.0:
+    # Calcul des xG projetés avec avantage domicile léger (+10%)
+    lambda_home = max(0.35, (home_form["attack_rate"] * (away_form["defense_rate"] / 1.15)) * 1.08)
+    lambda_away = max(0.35, (away_form["attack_rate"] * (home_form["defense_rate"] / 1.15)) * 0.95)
+
+    poisson_res = poisson_agent.compute(lambda_home, lambda_away)
+    decision = brief_agent.decide(
+        home_team.get("name", "Domicile"),
+        away_team.get("name", "Extérieur"),
+        home_form,
+        away_form,
+        context,
+        poisson_res
+    )
+
+    if decision["confidence"] < 64.0:
         return None
 
-    xg_h = round(patterns["lambda_home"], 2)
-    xg_a = round(patterns["lambda_away"], 2)
+    xg_h = round(lambda_home, 2)
+    xg_a = round(lambda_away, 2)
 
     metrics = {
-        "dom_domination": int(min(90, (xg_h / (xg_h + xg_a + 0.1)) * 100)),
-        "ext_domination": int(min(90, (xg_a / (xg_h + xg_a + 0.1)) * 100)),
-        "draw_prob": int(max(10, 100 - ((xg_h + xg_a) * 20))),
+        "dom_domination": int(poisson_res["home_win_prob"]),
+        "ext_domination": int(poisson_res["away_win_prob"]),
+        "draw_prob": int(poisson_res["draw_prob"]),
         "attack_pressure": int(min(98, (xg_h + xg_a) * 26)),
-        "defense_stability": int(min(98, conf))
+        "defense_stability": int(poisson_res["under35_prob"])
     }
 
     return {
         "xg_home": xg_h,
         "xg_away": xg_a,
-        "selected_pick": final_analysis["main_prediction"],
-        "exact_score": final_analysis["exact_score"],
-        "btts": final_analysis["btts"],
-        "goals_pick": final_analysis["goals_pick"],
-        "confidence": conf,
-        "reliability_score": conf,
-        "is_priority": conf >= 80.0,
-        "metrics": metrics,
-        "demographics": metrics
+        "home_form": home_form["form_string"],
+        "away_form": away_form["form_string"],
+        "h2h_summary": decision["h2h_summary"],
+        "selected_pick": decision["main_prediction"],
+        "conviction_level": decision["conviction_level"],
+        "conviction_code": decision["conviction_code"],
+        "brief_points": decision["brief_points"],
+        "warnings": decision["warnings"],
+        "exact_score": decision["exact_score"],
+        "btts": decision["btts"],
+        "goals_pick": decision["goals_pick"],
+        "confidence": decision["confidence"],
+        "reliability_score": decision["confidence"],
+        "is_priority": decision["conviction_code"] == "HIGH",
+        "probabilities": decision["probabilities"],
+        "metrics": metrics
     }
 
 # ==========================================
@@ -228,7 +463,6 @@ def home():
 def scan_matches():
     try:
         now_utc = datetime.now(timezone.utc)
-        
         target_date = now_utc + timedelta(hours=12)
         raw_matches = fetch_matches_from_api(now_utc, target_date)
         time_window_label = "Prochaines 12h"
@@ -236,7 +470,7 @@ def scan_matches():
         if not raw_matches:
             target_date = now_utc + timedelta(hours=48)
             raw_matches = fetch_matches_from_api(now_utc, target_date)
-            time_window_label = "Prochaines 48h (Analyse IA Étendue)"
+            time_window_label = "Prochaines 48h (Le Brief Étendu)"
 
         flat_matches = []
         grouped = {}
@@ -256,14 +490,10 @@ def scan_matches():
 
             home_team = m.get("homeTeam", {})
             away_team = m.get("awayTeam", {})
-            home_id = home_team.get("id")
-            away_id = away_team.get("id")
-            comp_id = m.get("competition", {}).get("id")
-
-            if not home_id or not away_id or not comp_id:
+            if not home_team.get("id") or not away_team.get("id") or not m.get("competition", {}).get("id"):
                 continue
 
-            analysis = run_prediction_pipeline(home_id, away_id, comp_id)
+            analysis = run_prediction_pipeline(m)
             if analysis is None:
                 continue
 
@@ -277,19 +507,28 @@ def scan_matches():
                 "id": m.get("id"),
                 "home": home_name,
                 "away": away_name,
-                "home_team": home_name,
-                "away_team": away_name,
+                "home_crest": home_team.get("crest", ""),
+                "away_crest": away_team.get("crest", ""),
                 "league": league,
                 "country": country,
                 "flag": flag,
+                "utc_date": utc_str,
                 "time": match_dt.strftime("%H:%M"),
                 "analysis": analysis,
                 "prediction": analysis["selected_pick"],
+                "conviction_level": analysis["conviction_level"],
+                "conviction_code": analysis["conviction_code"],
+                "brief_points": analysis["brief_points"],
+                "warnings": analysis["warnings"],
+                "home_form": analysis["home_form"],
+                "away_form": analysis["away_form"],
+                "h2h_summary": analysis["h2h_summary"],
                 "exact_score": analysis["exact_score"],
                 "btts": analysis["btts"],
                 "goals_pick": analysis["goals_pick"],
                 "confidence": analysis["confidence"],
                 "is_priority": analysis["is_priority"],
+                "probabilities": analysis["probabilities"],
                 "metrics": analysis["metrics"]
             }
 
@@ -302,7 +541,7 @@ def scan_matches():
 
             conf = analysis["confidence"]
             grouped[country]["leagues"][league]["matches"].append(match_data)
-            
+
             if conf > grouped[country]["leagues"][league]["max_confidence"]:
                 grouped[country]["leagues"][league]["max_confidence"] = conf
             if conf > grouped[country]["max_confidence"]:
@@ -320,7 +559,7 @@ def scan_matches():
                     "max_confidence": l_data["max_confidence"],
                     "matches": l_data["matches"]
                 })
-            
+
             sorted_countries.append({
                 "country_name": c_name,
                 "flag": c_data["flag"],

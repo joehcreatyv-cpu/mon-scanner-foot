@@ -15,6 +15,17 @@ STANDINGS_CACHE = {}
 TEAM_FORM_CACHE = {}
 H2H_CACHE = {}
 
+# Structure dédiée aux absences clés par nom d'équipe exact de l'API
+# Exemple :
+# KEY_ABSENCES_DB = {
+#     "Tottenham Hotspur": {
+#         "injured": ["Simons", "Odobert"],
+#         "suspended": [],
+#         "missing": ["Savio"]
+#     }
+# }
+KEY_ABSENCES_DB = {}
+
 # ==========================================
 # FONCTIONS REQUÊTES & CACHE
 # ==========================================
@@ -76,19 +87,96 @@ def get_match_h2h(match_id):
     H2H_CACHE[match_id] = (matches, now)
     return matches
 
+def extract_home_away_records(team_id, recent_matches, season_stats):
+    home_played = 0
+    home_wins = 0
+    away_played = 0
+    away_wins = 0
+    recent_gf = 0
+    recent_ga = 0
+
+    for m in recent_matches:
+        score = m.get("score", {}).get("fullTime", {})
+        hg, ag = score.get("home"), score.get("away")
+        if hg is None or ag is None:
+            continue
+
+        is_home = m.get("homeTeam", {}).get("id") == team_id
+        gf = hg if is_home else ag
+        ga = ag if is_home else hg
+        recent_gf += gf
+        recent_ga += ga
+
+        if is_home:
+            home_played += 1
+            if hg > ag:
+                home_wins += 1
+        else:
+            away_played += 1
+            if ag > hg:
+                away_wins += 1
+
+    season_gf = season_stats.get("goalsFor", recent_gf)
+    season_ga = season_stats.get("goalsAgainst", recent_ga)
+
+    return {
+        "home_wins": home_wins,
+        "home_played": home_played,
+        "away_wins": away_wins,
+        "away_played": away_played,
+        "goals_scored": season_gf,
+        "goals_conceded": season_ga,
+        "recent_goals_scored": recent_gf,
+        "recent_goals_conceded": recent_ga,
+    }
+
+def evaluate_absences(team_name, absences_db=KEY_ABSENCES_DB):
+    info = absences_db.get(team_name, {})
+    injured = info.get("injured", [])
+    suspended = info.get("suspended", [])
+    missing = info.get("missing", [])
+
+    total_key_out = len(injured) + len(suspended) + len(missing)
+    penalty = (len(injured) * 2.5) + (len(suspended) * 3.0) + (len(missing) * 1.5)
+
+    parts = []
+    if injured:
+        parts.append(f"blessés clés : {', '.join(injured)}")
+    if suspended:
+        parts.append(f"suspendus clés : {', '.join(suspended)}")
+    if missing:
+        parts.append(f"manquants : {', '.join(missing)}")
+
+    summary = f"{team_name} — " + " | ".join(parts) if parts else None
+    return {
+        "total_key_out": total_key_out,
+        "penalty": min(15.0, penalty),
+        "injured": injured,
+        "suspended": suspended,
+        "missing": missing,
+        "summary": summary,
+    }
+
 # ==========================================
 # SYSTÈME MULTI-AGENTS (MÉTHODE "LE BRIEF")
 # ==========================================
 
 class FormAndPatternAgent:
-    """AGENT 1 : Analyse de la forme récente, séries de buts et dynamique"""
-    def analyze_team_form(self, team_id, season_stats):
+    """AGENT 1 : Analyse de la forme récente, victoires dom/ext, buts et séries"""
+    def analyze_team_form(self, team_id, team_name, season_stats):
         recent = get_team_recent_matches(team_id, limit=6)
         played = max(1, season_stats.get("playedGames", 1))
         season_gf = season_stats.get("goalsFor", 0) / played
         season_ga = season_stats.get("goalsAgainst", 0) / played
 
-        if not recent:
+        sorted_recent = sorted(recent, key=lambda x: x.get("utcDate", ""), reverse=True)[:5]
+        records = extract_home_away_records(team_id, sorted_recent, season_stats)
+        absences = evaluate_absences(team_name)
+
+        if not sorted_recent:
+            notes = [f"Bilan buts saison : {records['goals_scored']} marqués / {records['goals_conceded']} encaissés"]
+            if absences["summary"]:
+                notes.append(f"Absences : {absences['summary']}")
             return {
                 "has_recent": False,
                 "attack_rate": season_gf,
@@ -97,7 +185,9 @@ class FormAndPatternAgent:
                 "wins_last5": 0,
                 "winless_streak": 0,
                 "low_scoring_streak": 0,
-                "notes": []
+                "records": records,
+                "absences": absences,
+                "notes": notes
             }
 
         wins = 0
@@ -106,9 +196,6 @@ class FormAndPatternAgent:
         gf_sum = 0
         ga_sum = 0
         form_chars = []
-
-        # Trier du plus récent au plus ancien
-        sorted_recent = sorted(recent, key=lambda x: x.get("utcDate", ""), reverse=True)[:5]
 
         for idx, m in enumerate(sorted_recent):
             score = m.get("score", {}).get("fullTime", {})
@@ -143,7 +230,6 @@ class FormAndPatternAgent:
         recent_gf = gf_sum / n
         recent_ga = ga_sum / n
 
-        # Pondération 55% forme récente / 45% saison
         blended_attack = (recent_gf * 0.55) + (season_gf * 0.45)
         blended_defense = (recent_ga * 0.55) + (season_ga * 0.45)
 
@@ -157,6 +243,15 @@ class FormAndPatternAgent:
         if recent_ga >= 2.2:
             notes.append(f"Défense friable récemment ({round(recent_ga, 1)} buts encaissés/match)")
 
+        notes.append(
+            f"Buts : {records['goals_scored']} marqués / {records['goals_conceded']} encaissés "
+            f"(Victoires récentes : {records['home_wins']}/{records['home_played']} dom, "
+            f"{records['away_wins']}/{records['away_played']} ext)"
+        )
+
+        if absences["summary"]:
+            notes.append(f"Absents : {absences['summary']}")
+
         return {
             "has_recent": True,
             "attack_rate": blended_attack,
@@ -165,11 +260,13 @@ class FormAndPatternAgent:
             "wins_last5": wins,
             "winless_streak": winless,
             "low_scoring_streak": low_scoring,
+            "records": records,
+            "absences": absences,
             "notes": notes
         }
 
 class ContextAndH2HAgent:
-    """AGENT 2 : Contexte compétition (Coupe vs Championnat), H2H et détection de pièges"""
+    """AGENT 2 : Contexte compétition, H2H, absences clés et détection de pièges"""
     def evaluate_context(self, match_raw, home_stats, away_stats, home_form, away_form, is_fallback):
         comp_type = match_raw.get("competition", {}).get("type", "LEAGUE")
         is_cup = comp_type == "CUP"
@@ -209,7 +306,6 @@ class ContextAndH2HAgent:
 
         pos_diff = away_stats.get("position", 10) - home_stats.get("position", 10)
 
-        # Détection de piège H2H (outsider qui domine les confrontations directes)
         if pos_diff >= 3 and h2h_away_wins >= 2 and h2h_away_wins > h2h_home_wins:
             warnings.append(f"Piège H2H : l'outsider a remporté {h2h_away_wins} des {len(h2h_matches)} dernières confrontations")
             trap_penalty += 8.0
@@ -217,13 +313,21 @@ class ContextAndH2HAgent:
             warnings.append(f"Piège H2H : l'équipe à domicile pose problème au favori ({h2h_home_wins} victoires H2H)")
             trap_penalty += 8.0
 
-        # Détection de méforme du favori
         if pos_diff >= 4 and home_form["winless_streak"] >= 3:
             warnings.append("Favori domicile en panne de résultats récents")
             trap_penalty += 7.0
         if pos_diff <= -4 and away_form["winless_streak"] >= 3:
             warnings.append("Favori extérieur en difficulté récemment")
             trap_penalty += 7.0
+
+        h_abs = home_form["absences"]
+        a_abs = away_form["absences"]
+        if h_abs["summary"]:
+            warnings.append(f"Absents domicile : {h_abs['summary']}")
+            trap_penalty += h_abs["penalty"]
+        if a_abs["summary"]:
+            warnings.append(f"Absents extérieur : {a_abs['summary']}")
+            trap_penalty += a_abs["penalty"]
 
         h2h_summary = f"{h2h_home_wins}V - {h2h_draws}N - {h2h_away_wins}D" if h2h_matches else "Aucun historique récent"
 
@@ -233,7 +337,7 @@ class ContextAndH2HAgent:
             "pos_diff": pos_diff,
             "h2h_summary": h2h_summary,
             "warnings": warnings,
-            "trap_penalty": trap_penalty
+            "trap_penalty": min(25.0, trap_penalty)
         }
 
 class PoissonProbabilityAgent:
@@ -296,7 +400,6 @@ class BriefDecisionAgent:
         is_cup = context["is_cup"]
         pos_diff = context["pos_diff"]
 
-        # Choix du marché principal inspiré de la logique de la vidéo
         if poisson["under35_prob"] >= 82.0 and (home_form["low_scoring_streak"] >= 3 or away_form["low_scoring_streak"] >= 3 or trap_penalty >= 7.0):
             main_pick = "Moins de 3.5 Buts"
             base_conf = poisson["under35_prob"] - (trap_penalty * 0.5)
@@ -315,7 +418,6 @@ class BriefDecisionAgent:
 
         confidence = round(max(55.0, min(91.0, base_conf)), 1)
 
-        # Niveau de conviction exact de la vidéo
         if confidence >= 80.0 and trap_penalty == 0:
             conviction_level = "Je suis sûr"
             conviction_code = "HIGH"
@@ -326,18 +428,19 @@ class BriefDecisionAgent:
             conviction_level = "Un petit doute"
             conviction_code = "CAUTION"
 
-        # Construction des points clés du Brief
         brief_points = []
         if home_form["notes"]:
             brief_points.append(f"{home_name} : {home_form['notes'][0]}")
         if away_form["notes"]:
             brief_points.append(f"{away_name} : {away_form['notes'][0]}")
+        brief_points.append(
+            f"Bilan buts : {home_name} ({home_form['records']['goals_scored']}M / {home_form['records']['goals_conceded']}E) "
+            f"vs {away_name} ({away_form['records']['goals_scored']}M / {away_form['records']['goals_conceded']}E)"
+        )
         if context["h2h_summary"] != "Aucun historique récent":
             brief_points.append(f"Face-à-face récent : {context['h2h_summary']}")
         for w in context["warnings"]:
             brief_points.append(f"Point de vigilance : {w}")
-        if not brief_points:
-            brief_points.append(f"Équilibre statistique favorable ({poisson['prob_1x']}% 1X vs {poisson['prob_x2']}% X2)")
 
         goals_pick = "Plus de 2.5 Buts" if poisson["over25_prob"] >= 58.0 else (
             "Moins de 3.5 Buts" if poisson["under35_prob"] >= 80.0 else "Plus de 1.5 Buts"
@@ -348,7 +451,7 @@ class BriefDecisionAgent:
             "confidence": confidence,
             "conviction_level": conviction_level,
             "conviction_code": conviction_code,
-            "brief_points": brief_points[:4],
+            "brief_points": brief_points[:5],
             "warnings": context["warnings"],
             "h2h_summary": context["h2h_summary"],
             "exact_score": poisson["exact_score"],
@@ -378,6 +481,8 @@ def run_prediction_pipeline(match_raw):
     away_team = match_raw.get("awayTeam", {})
     home_id = home_team.get("id")
     away_id = away_team.get("id")
+    home_name = home_team.get("name", "Domicile")
+    away_name = away_team.get("name", "Extérieur")
     comp_id = match_raw.get("competition", {}).get("id")
 
     standings = get_league_standings(comp_id)
@@ -398,18 +503,21 @@ def run_prediction_pipeline(match_raw):
         home_stats = home_stats or {"playedGames": 10, "goalsFor": 13, "goalsAgainst": 11, "position": 8}
         away_stats = away_stats or {"playedGames": 10, "goalsFor": 11, "goalsAgainst": 13, "position": 10}
 
-    home_form = form_agent.analyze_team_form(home_id, home_stats)
-    away_form = form_agent.analyze_team_form(away_id, away_stats)
+    home_form = form_agent.analyze_team_form(home_id, home_name, home_stats)
+    away_form = form_agent.analyze_team_form(away_id, away_name, away_stats)
     context = context_agent.evaluate_context(match_raw, home_stats, away_stats, home_form, away_form, is_fallback)
 
-    # Calcul des xG projetés avec avantage domicile léger (+10%)
-    lambda_home = max(0.35, (home_form["attack_rate"] * (away_form["defense_rate"] / 1.15)) * 1.08)
-    lambda_away = max(0.35, (away_form["attack_rate"] * (home_form["defense_rate"] / 1.15)) * 0.95)
+    # Ajustement des xG selon l'attaque, la défense et l'impact des absences clés
+    home_absence_factor = max(0.75, 1.0 - (home_form["absences"]["penalty"] * 0.015))
+    away_absence_factor = max(0.75, 1.0 - (away_form["absences"]["penalty"] * 0.015))
+
+    lambda_home = max(0.35, (home_form["attack_rate"] * (away_form["defense_rate"] / 1.15)) * 1.08 * home_absence_factor)
+    lambda_away = max(0.35, (away_form["attack_rate"] * (home_form["defense_rate"] / 1.15)) * 0.95 * away_absence_factor)
 
     poisson_res = poisson_agent.compute(lambda_home, lambda_away)
     decision = brief_agent.decide(
-        home_team.get("name", "Domicile"),
-        away_team.get("name", "Extérieur"),
+        home_name,
+        away_name,
         home_form,
         away_form,
         context,
@@ -435,6 +543,10 @@ def run_prediction_pipeline(match_raw):
         "xg_away": xg_a,
         "home_form": home_form["form_string"],
         "away_form": away_form["form_string"],
+        "home_records": home_form["records"],
+        "away_records": away_form["records"],
+        "home_absences": home_form["absences"],
+        "away_absences": away_form["absences"],
         "h2h_summary": decision["h2h_summary"],
         "selected_pick": decision["main_prediction"],
         "conviction_level": decision["conviction_level"],
@@ -522,6 +634,10 @@ def scan_matches():
                 "warnings": analysis["warnings"],
                 "home_form": analysis["home_form"],
                 "away_form": analysis["away_form"],
+                "home_records": analysis["home_records"],
+                "away_records": analysis["away_records"],
+                "home_absences": analysis["home_absences"],
+                "away_absences": analysis["away_absences"],
                 "h2h_summary": analysis["h2h_summary"],
                 "exact_score": analysis["exact_score"],
                 "btts": analysis["btts"],

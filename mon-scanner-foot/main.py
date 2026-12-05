@@ -3,13 +3,20 @@ import math
 import time
 import requests
 from datetime import datetime, timedelta, timezone
-from flask import Flask, render_template, jsonify
+from flask import Flask, render_template, jsonify, request
+from google import genai
 
 app = Flask(__name__)
 
 API_KEY = os.environ.get("FOOTBALL_DATA_KEY", "6a7f0cc1d0594fe48481f70b3dc9cfe7")
 BASE_URL = "https://api.football-data.org/v4"
 HEADERS = {"X-Auth-Token": API_KEY}
+
+GEMINI_API_KEY = os.environ.get(
+    "GEMINI_API_KEY",
+    "AQ.Ab8RN6LurXxOzEX107nV1KsGz6wrJl6HFjJ-zI1IaAPhqtVQ1Q"
+)
+ai_client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
 STANDINGS_CACHE = {}
 TEAM_FORM_CACHE = {}
@@ -684,7 +691,7 @@ def build_safe_secondary_fallback(m, home_name, away_name, country, flag, league
     }
 
 # ==========================================
-# ROUTES FLASK
+# ROUTES FLASK & MOTEUR IA GEMINI
 # ==========================================
 
 @app.route('/')
@@ -693,6 +700,50 @@ def home():
         return render_template('index.html')
     except Exception as e:
         return f"FootScan AI opérationnel — Interface en cours de chargement ({e})", 200
+
+@app.route('/api/ai-brief', methods=['POST'])
+def generate_ai_brief():
+    if not ai_client:
+        return jsonify({
+            "status": "error",
+            "reply": "Moteur IA non configuré (clé GEMINI_API_KEY manquante)."
+        }), 200
+
+    try:
+        payload = request.get_json(silent=True) or {}
+        match_data = payload.get("match") or {}
+        user_question = str(payload.get("question") or "").strip()
+
+        prompt = f"""
+        Tu es un analyste football expert qui présente "Le Brief".
+        Analyse ce match de façon claire, directe et structurée (max 5 lignes) en te basant UNIQUEMENT sur ces données :
+        - Rencontre : {match_data.get('home')} vs {match_data.get('away')} ({match_data.get('league')})
+        - Forme domicile : {match_data.get('home_form')} | Forme extérieur : {match_data.get('away_form')}
+        - Bilan buts domicile : {match_data.get('home_records')}
+        - Bilan buts extérieur : {match_data.get('away_records')}
+        - Face-à-face (H2H) : {match_data.get('h2h_summary')}
+        - Alertes / Absents : {match_data.get('warnings')}
+        - Probabilités Poisson : {match_data.get('probabilities')}
+        - Verdict modèle : {match_data.get('prediction')} ({match_data.get('conviction_level')} - {match_data.get('confidence')}%)
+
+        {f"Question spécifique de l'utilisateur : {user_question}" if user_question else "Donne ton avis éditorial façon 'Le Brief', les risques éventuels et la conclusion."}
+        """
+
+        response = ai_client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=prompt
+        )
+
+        return jsonify({
+            "status": "success",
+            "reply": getattr(response, "text", None) or "Analyse IA indisponible pour ce match."
+        }), 200
+
+    except Exception as e:
+        return jsonify({
+            "status": "error",
+            "reply": f"Le moteur IA est momentanément occupé ({e})."
+        }), 200
 
 @app.route('/api/scan')
 def scan_matches():

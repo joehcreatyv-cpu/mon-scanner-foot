@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FootScan AI — Le Brief des Major Leagues</title>
+  <title>FootScan AI — Le Brief, Autres Rencontres & Avis IA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -15,7 +15,6 @@
       --ink: #0F0F11;
       --ink-muted: #686870;
       --accent: #FF4D1C;
-      --accent-soft: rgba(255, 77, 28, 0.10);
       --border: #E6E6EA;
       --high: #118D57;
       --high-bg: #E8F8F0;
@@ -44,12 +43,11 @@
       padding: 0 24px;
     }
 
-    /* HEADER / NAV */
     header {
       position: sticky;
       top: 0;
       z-index: 50;
-      background: rgba(250, 250, 250, 0.88);
+      background: rgba(250, 250, 250, 0.9);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
     }
@@ -94,29 +92,10 @@
       right: -2px;
     }
 
-    .nav-links {
-      display: flex;
-      gap: 24px;
-      font-size: 0.9rem;
-      font-weight: 500;
-      color: var(--ink-muted);
-    }
-
-    .nav-links a {
-      text-decoration: none;
-      color: inherit;
-      transition: color 0.2s;
-    }
-
-    .nav-links a:hover, .nav-links a.active {
-      color: var(--ink);
-      font-weight: 600;
-    }
-
     .btn-pill {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       padding: 10px 18px;
       border-radius: 999px;
       font-weight: 600;
@@ -137,23 +116,39 @@
       background: var(--accent);
       border-color: var(--accent);
       color: #fff;
-      padding: 14px 24px;
-      font-size: 0.95rem;
-      box-shadow: 0 10px 24px rgba(255, 77, 28, 0.28);
+      padding: 13px 22px;
+      font-size: 0.92rem;
+      box-shadow: 0 10px 24px rgba(255, 77, 28, 0.24);
     }
 
     .btn-accent:hover {
       background: #e33e10;
       border-color: #e33e10;
-      transform: translateY(-1px);
     }
 
-    /* HERO SECTION */
+    .btn-ai {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-ai:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
     .hero {
-      padding: 56px 0 40px;
+      padding: 48px 0 32px;
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
-      gap: 32px;
+      gap: 28px;
       align-items: center;
     }
 
@@ -161,12 +156,12 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--ink-muted);
-      margin-bottom: 14px;
+      margin-bottom: 10px;
     }
 
     .eyebrow .dot {
@@ -177,255 +172,181 @@
     }
 
     .hero h1 {
-      font-size: clamp(2.6rem, 5vw, 4.3rem);
+      font-size: clamp(2.4rem, 4.6vw, 3.9rem);
       font-weight: 800;
-      line-height: 1.03;
+      line-height: 1.05;
       letter-spacing: -0.035em;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
 
-    .hero h1 span {
-      color: var(--accent);
-    }
+    .hero h1 span { color: var(--accent); }
 
     .hero p {
-      font-size: 1.05rem;
       color: var(--ink-muted);
-      max-width: 520px;
-      margin-bottom: 28px;
-    }
-
-    .hero-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 14px;
+      max-width: 540px;
+      margin-bottom: 22px;
     }
 
     .hero-visual {
-      background: linear-gradient(145deg, #121215 0%, #241714 55%, #FF4D1C 140%);
+      background: linear-gradient(145deg, #121215 0%, #241714 55%, #FF4D1C 145%);
       color: #fff;
       border-radius: var(--radius-lg);
-      padding: 32px;
-      position: relative;
-      overflow: hidden;
-      min-height: 330px;
+      padding: 28px;
+      min-height: 270px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      box-shadow: 0 24px 48px rgba(15, 15, 17, 0.14);
-    }
-
-    .hero-visual::before {
-      content: "";
-      position: absolute;
-      width: 260px;
-      height: 260px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(255,77,28,0.65) 0%, transparent 70%);
-      top: -40px;
-      right: -40px;
-      pointer-events: none;
+      box-shadow: 0 20px 40px rgba(15, 15, 17, 0.14);
     }
 
     .visual-badge {
       align-self: flex-start;
-      background: rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(8px);
-      padding: 6px 14px;
+      background: rgba(255, 255, 255, 0.14);
+      padding: 5px 12px;
       border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 600;
-    }
-
-    .visual-spotlight h3 {
-      font-size: 1.35rem;
+      font-size: 0.74rem;
       font-weight: 700;
-      margin: 12px 0 6px;
     }
 
-    .visual-spotlight p {
-      color: rgba(255, 255, 255, 0.75);
-      font-size: 0.9rem;
-      margin: 0;
-    }
+    .visual-spotlight h3 { font-size: 1.25rem; margin: 10px 0 6px; }
+    .visual-spotlight p { color: rgba(255, 255, 255, 0.78); font-size: 0.88rem; margin: 0; }
 
     .visual-footer {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding-top: 18px;
-      border-top: 1px solid rgba(255, 255, 255, 0.14);
-      font-size: 0.85rem;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      font-size: 0.84rem;
     }
 
-    /* ABOUT / KPI BAND */
     .kpi-band {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      padding: 32px;
-      margin: 24px 0 48px;
+      padding: 24px;
+      margin: 16px 0 36px;
       display: grid;
-      grid-template-columns: 1fr 1.2fr;
-      gap: 32px;
-      align-items: center;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
       box-shadow: var(--shadow);
-    }
-
-    .kpi-title {
-      font-size: 1.65rem;
-      font-weight: 700;
-      line-height: 1.25;
-      letter-spacing: -0.02em;
-    }
-
-    .kpi-title span {
-      color: var(--accent);
-    }
-
-    .kpi-stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
     }
 
     .stat-box {
       background: var(--surface-soft);
-      padding: 20px;
+      padding: 16px 18px;
       border-radius: var(--radius-md);
     }
 
-    .stat-num {
-      font-size: 2rem;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.1;
+    .stat-num { font-size: 1.75rem; font-weight: 800; line-height: 1.1; }
+    .stat-label { font-size: 0.8rem; color: var(--ink-muted); margin-top: 4px; font-weight: 600; }
+
+    .view-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
     }
 
-    .stat-label {
-      font-size: 0.82rem;
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .tab-btn {
+      padding: 9px 16px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: var(--surface-soft);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
       color: var(--ink-muted);
-      margin-top: 6px;
-      font-weight: 500;
+      cursor: pointer;
     }
 
-    /* CONTROLS & FILTERS */
+    .tab-btn.active {
+      background: var(--ink);
+      color: #fff;
+    }
+
+    .search-input {
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-family: inherit;
+      font-size: 0.84rem;
+      min-width: 220px;
+    }
+
     .section-head {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: flex-end;
-      gap: 20px;
-      margin-bottom: 24px;
+      gap: 14px;
+      margin-bottom: 20px;
     }
 
-    .section-head h2 {
-      font-size: 2rem;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-    }
+    .section-head h2 { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.025em; }
+    .section-head h2 span { color: var(--accent); }
 
-    .section-head h2 span {
-      color: var(--accent);
-    }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; }
 
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .filter-chip {
-      padding: 8px 16px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--ink-muted);
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-
-    .filter-chip.active, .filter-chip:hover {
-      background: var(--ink);
-      color: #fff;
-      border-color: var(--ink);
-    }
-
-    .country-select {
-      padding: 8px 14px;
+    .filter-chip, .country-select {
+      padding: 7px 14px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface);
       font-family: inherit;
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       font-weight: 600;
-      color: var(--ink);
+      color: var(--ink-muted);
       cursor: pointer;
     }
 
-    /* MATCH CARDS GRID (BENTO STYLE) */
+    .filter-chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
     .matches-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-      gap: 22px;
-      margin-bottom: 56px;
+      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+      gap: 20px;
+      margin-bottom: 44px;
     }
 
     .match-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      padding: 24px;
+      padding: 22px;
       box-shadow: var(--shadow);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 18px;
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      gap: 16px;
     }
 
-    .match-card:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 18px 40px rgba(15, 15, 17, 0.08);
-    }
-
-    .card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
     .league-tag {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 700;
       color: var(--ink-muted);
       background: var(--surface-soft);
-      padding: 5px 11px;
+      padding: 5px 10px;
       border-radius: 999px;
     }
 
-    .league-tag img {
-      width: 16px;
-      height: 12px;
-      object-fit: cover;
-      border-radius: 2px;
-    }
+    .league-tag img { width: 16px; height: 12px; object-fit: cover; border-radius: 2px; }
 
-    .conviction-badge {
-      font-size: 0.76rem;
-      font-weight: 800;
-      padding: 5px 12px;
-      border-radius: 999px;
-      letter-spacing: 0.01em;
-    }
-
+    .conviction-badge { font-size: 0.74rem; font-weight: 800; padding: 5px 11px; border-radius: 999px; }
     .conv-HIGH { background: var(--high-bg); color: var(--high); }
     .conv-MEDIUM { background: var(--med-bg); color: var(--med); }
     .conv-CAUTION { background: var(--caution-bg); color: var(--caution); }
@@ -434,218 +355,129 @@
       display: grid;
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       text-align: center;
-      padding: 8px 0;
+      padding: 6px 0;
     }
 
-    .team-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-    }
+    .team-box { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .team-crest { width: 38px; height: 38px; object-fit: contain; background: var(--surface-soft); padding: 5px; border-radius: 10px; }
+    .team-name { font-weight: 700; font-size: 0.92rem; line-height: 1.2; }
+    .form-pills { font-size: 0.7rem; font-weight: 700; color: var(--ink-muted); }
 
-    .team-crest {
-      width: 42px;
-      height: 42px;
-      object-fit: contain;
-      background: var(--surface-soft);
-      padding: 6px;
-      border-radius: 12px;
-    }
+    .match-center { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .match-time { font-size: 0.82rem; font-weight: 800; background: var(--ink); color: #fff; padding: 3px 9px; border-radius: 7px; }
+    .exact-score-pill { font-size: 0.74rem; font-weight: 700; color: var(--accent); }
 
-    .team-name {
-      font-weight: 700;
-      font-size: 0.95rem;
-      line-height: 1.25;
-    }
-
-    .form-pills {
-      font-size: 0.72rem;
-      font-weight: 700;
-      color: var(--ink-muted);
-      letter-spacing: 0.04em;
-    }
-
-    .match-center {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .match-time {
-      font-size: 0.85rem;
-      font-weight: 800;
-      background: var(--ink);
-      color: #fff;
-      padding: 4px 10px;
-      border-radius: 8px;
-    }
-
-    .exact-score-pill {
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--accent);
-    }
-
-    /* VERDICT BOX */
     .verdict-box {
       background: var(--surface-soft);
       border-radius: var(--radius-md);
-      padding: 14px 16px;
+      padding: 12px 14px;
       border-left: 4px solid var(--accent);
     }
 
-    .verdict-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 4px;
-    }
+    .verdict-header { display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 700; color: var(--ink-muted); margin-bottom: 3px; }
+    .verdict-conf { color: var(--accent); font-weight: 800; }
+    .verdict-pick { font-size: 1rem; font-weight: 800; }
 
-    .verdict-label {
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      font-weight: 700;
-      color: var(--ink-muted);
-    }
-
-    .verdict-conf {
-      font-size: 0.85rem;
-      font-weight: 800;
-      color: var(--accent);
-    }
-
-    .verdict-pick {
-      font-size: 1.05rem;
-      font-weight: 800;
-      color: var(--ink);
-    }
-
-    /* BRIEF BULLETS */
-    .brief-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      font-size: 0.84rem;
-      color: #323238;
-    }
-
-    .brief-list li {
-      position: relative;
-      padding-left: 16px;
-    }
-
-    .brief-list li::before {
-      content: "•";
-      position: absolute;
-      left: 0;
-      color: var(--accent);
-      font-weight: 800;
-    }
-
-    .brief-list li.warning-item {
-      color: var(--caution);
-      font-weight: 600;
-    }
+    .brief-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; color: #323238; }
+    .brief-list li { position: relative; padding-left: 14px; }
+    .brief-list li::before { content: "•"; position: absolute; left: 0; color: var(--accent); font-weight: 800; }
+    .brief-list li.warning-item { color: var(--caution); font-weight: 600; }
 
     .card-metrics {
       display: flex;
       justify-content: space-between;
-      padding-top: 12px;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 10px;
       border-top: 1px solid var(--border);
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--ink-muted);
       font-weight: 600;
     }
 
-    /* PROCESS SECTION */
-    .process-section {
-      display: grid;
-      grid-template-columns: 0.9fr 1.1fr;
-      gap: 32px;
-      align-items: center;
-      margin: 48px 0;
+    .ai-box {
+      display: none;
+      background: #141418;
+      color: #F4F4F6;
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      white-space: pre-line;
+      border-left: 3px solid var(--accent);
     }
 
-    .process-steps {
+    .ai-prompt-row {
       display: flex;
-      flex-direction: column;
-      gap: 14px;
+      gap: 6px;
+      margin-top: 8px;
     }
 
-    .step-item {
+    .ai-prompt-input {
+      flex: 1;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-family: inherit;
+      font-size: 0.76rem;
+    }
+
+    .secondary-panel {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 18px 20px;
-      display: flex;
-      gap: 16px;
-      align-items: flex-start;
-    }
-
-    .step-num {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      background: var(--ink);
-      color: #fff;
-      font-size: 0.82rem;
-      font-weight: 700;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-
-    /* CTA BANNER */
-    .cta-banner {
-      background: #111113;
-      color: #fff;
       border-radius: var(--radius-lg);
-      padding: 40px;
-      margin: 40px 0 32px;
+      padding: 28px;
+      margin-bottom: 52px;
+      box-shadow: var(--shadow);
+    }
+
+    .secondary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .sec-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
       display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 24px;
-      position: relative;
-      overflow: hidden;
+      flex-direction: column;
+      gap: 10px;
     }
 
-    .cta-banner::after {
-      content: "";
-      position: absolute;
-      right: -60px;
-      bottom: -80px;
-      width: 280px;
-      height: 280px;
-      background: radial-gradient(circle, rgba(255,77,28,0.55), transparent 70%);
-      pointer-events: none;
-    }
-
-    .cta-banner h3 {
-      font-size: 1.75rem;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
-
-    .cta-banner h3 span {
-      color: var(--accent);
-    }
-
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 24px 0 40px;
+    .sec-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.85rem;
+      gap: 8px;
+      font-size: 0.75rem;
       color: var(--ink-muted);
+      font-weight: 700;
+    }
+
+    .sec-teams {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .sec-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 700;
     }
 
     .state-box {
@@ -653,27 +485,36 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-lg);
-      padding: 48px 24px;
+      padding: 40px 20px;
       text-align: center;
       color: var(--ink-muted);
     }
 
     .spinner {
-      width: 32px;
-      height: 32px;
+      width: 30px;
+      height: 30px;
       border: 3px solid var(--border);
       border-top-color: var(--accent);
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
-      margin: 0 auto 14px;
+      margin: 0 auto 12px;
     }
 
     @keyframes spin { to { transform: rotate(360deg); } }
 
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 24px 0 36px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      color: var(--ink-muted);
+    }
+
     @media (max-width: 900px) {
-      .hero, .kpi-band, .process-section { grid-template-columns: 1fr; }
-      .nav-links { display: none; }
-      .kpi-stats { grid-template-columns: 1fr; }
+      .hero { grid-template-columns: 1fr; }
+      .kpi-band { grid-template-columns: repeat(2, 1fr); }
     }
   </style>
 </head>
@@ -685,11 +526,6 @@
         <div class="brand-mark">FS</div>
         <span>FootScan AI</span>
       </div>
-      <nav class="nav-links">
-        <a href="#scanner" class="active">Le Brief</a>
-        <a href="#methode">Méthode IA</a>
-        <a href="#stats">Indicateurs</a>
-      </nav>
       <button class="btn-pill" onclick="runScan()">
         <span>Actualiser le Scan</span>
         <span>↗</span>
@@ -698,66 +534,71 @@
   </header>
 
   <main class="container">
-    <!-- HERO -->
     <section class="hero">
       <div>
-        <div class="eyebrow"><span class="dot"></span> SUPER SCAN MULTI-AGENTS</div>
-        <h1>SCANNEZ LES <span>MAJOR LEAGUES.</span> DÉCIDEZ AVEC CLARTÉ.</h1>
-        <p>Analyse automatisée façon <strong>« Le Brief »</strong> : forme récente, séries de buts, pièges H2H, contexte coupe/championnat et niveau de conviction calibré.</p>
-        <div class="hero-actions">
+        <div class="eyebrow"><span class="dot"></span> SUPER SCAN + MOTEUR IA INTÉGRÉ</div>
+        <h1>LE BRIEF PRINCIPAL, <span>AUTRES MATCHS</span> & AVIS IA.</h1>
+        <p>Analyse multi-agents « Le Brief », vue complète des autres rencontres disponibles dans la fenêtre de scan et moteur IA interactif sur chaque match.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
           <button class="btn-pill btn-accent" onclick="runScan()">Lancer le Super Scan ↗</button>
           <span id="window-badge" class="league-tag">Fenêtre : Chargement...</span>
         </div>
       </div>
 
       <div class="hero-visual">
-        <span class="visual-badge">TOP CONVICTION DU JOUR</span>
+        <span class="visual-badge">TOP CONVICTION DU SCAN</span>
         <div class="visual-spotlight" id="spotlight-card">
           <h3>En attente du scan...</h3>
-          <p>Analyse des championnats majeurs en cours pour isoler l'affiche la plus fiable.</p>
+          <p>Récupération des rencontres et calcul des probabilités.</p>
         </div>
         <div class="visual-footer">
           <span id="spotlight-conv">Conviction : —</span>
-          <strong id="spotlight-pick" style="color: #FF8E70;">—</strong>
+          <strong id="spotlight-pick" style="color:#FF8E70;">—</strong>
         </div>
       </div>
     </section>
 
-    <!-- KPI BAND -->
-    <section class="kpi-band" id="stats">
-      <div class="kpi-title">
-        Un moteur probabiliste qui croise <span>la forme réelle</span> et les signaux pièges.
+    <section class="kpi-band">
+      <div class="stat-box">
+        <div class="stat-num" id="kpi-total">0</div>
+        <div class="stat-label">Total matchs détectés</div>
       </div>
-      <div class="kpi-stats">
-        <div class="stat-box">
-          <div class="stat-num" id="kpi-total">0</div>
-          <div class="stat-label">Matchs qualifiés</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-num" id="kpi-high" style="color: var(--accent);">0</div>
-          <div class="stat-label">Avis « Je suis sûr »</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-num" id="kpi-leagues">0</div>
-          <div class="stat-label">Compétitions actives</div>
-        </div>
+      <div class="stat-box">
+        <div class="stat-num" id="kpi-main" style="color: var(--accent);">0</div>
+        <div class="stat-label">Sélection Le Brief</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="kpi-secondary">0</div>
+        <div class="stat-label">Autres rencontres (2e vue)</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="kpi-high" style="color: var(--high);">0</div>
+        <div class="stat-label">Avis « Je suis sûr »</div>
       </div>
     </section>
 
-    <!-- SCANNER RESULTS -->
-    <section id="scanner">
+    <div class="view-bar">
+      <div class="tabs">
+        <button class="tab-btn active" data-view="BOTH" onclick="switchView('BOTH', this)">Vue Complète</button>
+        <button class="tab-btn" data-view="MAIN" onclick="switchView('MAIN', this)">Sélection Le Brief</button>
+        <button class="tab-btn" data-view="SECONDARY" onclick="switchView('SECONDARY', this)">Autres Rencontres (2e Partie)</button>
+      </div>
+      <input type="text" id="search-input" class="search-input" placeholder="Rechercher équipe ou ligue..." oninput="renderAll()" />
+    </div>
+
+    <!-- PARTIE 1 : SÉLECTION PRINCIPALE -->
+    <section id="main-section">
       <div class="section-head">
         <div>
-          <div class="eyebrow"><span class="dot"></span> SÉLECTION DU JOUR</div>
-          <h2>Affiches & <span>Verdicts du Brief</span></h2>
+          <div class="eyebrow"><span class="dot"></span> PARTIE 1 • ANALYSE APPROFONDIE</div>
+          <h2>Affiches <span>Le Brief</span></h2>
         </div>
-
         <div class="filters">
           <button class="filter-chip active" data-filter="ALL" onclick="setConvictionFilter('ALL', this)">Tous</button>
           <button class="filter-chip" data-filter="HIGH" onclick="setConvictionFilter('HIGH', this)">Je suis sûr</button>
           <button class="filter-chip" data-filter="MEDIUM" onclick="setConvictionFilter('MEDIUM', this)">Je le sens bien</button>
           <button class="filter-chip" data-filter="CAUTION" onclick="setConvictionFilter('CAUTION', this)">Un petit doute</button>
-          <select id="country-filter" class="country-select" onchange="renderMatches()">
+          <select id="country-filter" class="country-select" onchange="renderMainMatches()">
             <option value="ALL">Tous les pays</option>
           </select>
         </div>
@@ -766,57 +607,27 @@
       <div class="matches-grid" id="matches-grid">
         <div class="state-box">
           <div class="spinner"></div>
-          <p>Scan des major leagues et exécution des 4 agents IA en cours...</p>
+          <p>Scan des rencontres en cours...</p>
         </div>
       </div>
     </section>
 
-    <!-- METHOD SECTION -->
-    <section class="process-section" id="methode">
-      <div>
-        <div class="eyebrow"><span class="dot"></span> ARCHITECTURE</div>
-        <h2 style="font-size: 2.2rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.03em;">
-          Une méthode simple.<br>Un impact <span style="color: var(--accent);">mesurable.</span>
-        </h2>
-        <p style="color: var(--ink-muted); margin-top: 12px;">
-          Chaque rencontre passe par quatre filtres successifs avant d'être retenue dans le flux principal.
-        </p>
+    <!-- PARTIE 2 : INTERFACE SECONDAIRE POUR TOUTES LES AUTRES RENCONTRES -->
+    <section id="secondary-section" class="secondary-panel">
+      <div class="section-head" style="margin-bottom: 8px;">
+        <div>
+          <div class="eyebrow"><span class="dot"></span> PARTIE 2 • FENÊTRE DE SCAN COMPLÈTE</div>
+          <h2>Autres Rencontres <span>Disponibles</span></h2>
+        </div>
+        <span id="secondary-count-badge" class="league-tag">0 rencontre secondaire</span>
       </div>
+      <p style="font-size:0.88rem;color:var(--ink-muted);">
+        Toutes les autres rencontres présentes sur la fenêtre de scan (hors sélection principale) sont regroupées ici avec accès à l'avis IA.
+      </p>
 
-      <div class="process-steps">
-        <div class="step-item">
-          <div class="step-num">01</div>
-          <div>
-            <strong>Forme & Séries récentes</strong>
-            <p style="font-size: 0.88rem; color: var(--ink-muted);">Pondération 55 % dynamique sur les 5 derniers matchs et 45 % bilan de saison.</p>
-          </div>
-        </div>
-        <div class="step-item">
-          <div class="step-num">02</div>
-          <div>
-            <strong>Détection de pièges & H2H</strong>
-            <p style="font-size: 0.88rem; color: var(--ink-muted);">Repérage des matchs de coupe, séries négatives du favori et confrontations directes défavorables.</p>
-          </div>
-        </div>
-        <div class="step-item">
-          <div class="step-num">03</div>
-          <div>
-            <strong>Loi de Poisson & Conviction</strong>
-            <p style="font-size: 0.88rem; color: var(--ink-muted);">Calcul des probabilités 1X2, BTTS, Over/Under 3.5 et classement clair du niveau de confiance.</p>
-          </div>
-        </div>
+      <div class="secondary-grid" id="secondary-grid">
+        <div class="state-box"><p>Chargement des autres rencontres...</p></div>
       </div>
-    </section>
-
-    <!-- CTA BANNER -->
-    <section class="cta-banner">
-      <div>
-        <h3>Prêt pour le prochain <span>Super Scan</span> ?</h3>
-        <p style="color: rgba(255,255,255,0.72); font-size: 0.92rem; margin-top: 6px;">
-          Les données et classements sont actualisés en continu depuis l'API officielle.
-        </p>
-      </div>
-      <button class="btn-pill btn-accent" onclick="runScan()">Relancer l'analyse ↗</button>
     </section>
 
     <footer>
@@ -824,13 +635,15 @@
         <div class="brand-mark" style="width:28px;height:28px;font-size:0.85rem;">FS</div>
         <span>FootScan AI</span>
       </div>
-      <span>Analyse statistique d'aide à la décision • Major Leagues</span>
+      <span>Moteur multi-agents + Gemini AI • Vue principale & secondaire</span>
     </footer>
   </main>
 
   <script>
-    let allMatches = [];
+    let mainMatches = [];
+    let secondaryMatches = [];
     let currentConviction = 'ALL';
+    let currentView = 'BOTH';
 
     function formatLocalTime(utcStr, fallbackTime) {
       if (!utcStr) return fallbackTime || '--:--';
@@ -839,11 +652,26 @@
       return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
+    function matchesSearch(m, query) {
+      if (!query) return true;
+      const hay = `${m.home || ''} ${m.away || ''} ${m.league || ''} ${m.country || ''}`.toLowerCase();
+      return hay.includes(query);
+    }
+
+    function switchView(view, btn) {
+      currentView = view;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById('main-section').style.display = (view === 'BOTH' || view === 'MAIN') ? 'block' : 'none';
+      document.getElementById('secondary-section').style.display = (view === 'BOTH' || view === 'SECONDARY') ? 'block' : 'none';
+    }
+
     function setConvictionFilter(code, el) {
       currentConviction = code;
       document.querySelectorAll('.filter-chip').forEach(btn => btn.classList.remove('active'));
       el.classList.add('active');
-      renderMatches();
+      renderMainMatches();
     }
 
     function populateCountries(countries) {
@@ -853,7 +681,8 @@
       (countries || []).forEach(c => {
         const opt = document.createElement('option');
         opt.value = c.country_name;
-        opt.textContent = `${c.country_name} (${c.leagues.reduce((acc, l) => acc + l.matches.length, 0)})`;
+        const total = (c.leagues || []).reduce((acc, l) => acc + ((l.matches || []).length), 0);
+        opt.textContent = `${c.country_name} (${total})`;
         select.appendChild(opt);
       });
       if ([...select.options].some(o => o.value === currentVal)) {
@@ -867,16 +696,16 @@
       const pickEl = document.getElementById('spotlight-pick');
 
       if (!matches.length) {
-        card.innerHTML = '<h3>Aucun match qualifié</h3><p>Aucune rencontre ne dépasse le seuil de confiance sur cette fenêtre.</p>';
+        card.innerHTML = '<h3>Scan prêt</h3><p>Consultez la partie « Autres Rencontres » pour voir l\'ensemble des matchs disponibles.</p>';
         convEl.textContent = 'Conviction : —';
         pickEl.textContent = '—';
         return;
       }
 
       const top = matches[0];
-      const firstPoint = (top.brief_points && top.brief_points[0]) ? top.brief_points[0] : 'Dynamique statistique favorable.';
+      const firstPoint = (top.brief_points && top.brief_points[0]) ? top.brief_points[0] : 'Analyse statistique disponible.';
       card.innerHTML = `
-        <span style="font-size:0.78rem; color:rgba(255,255,255,0.75);">${top.country} • ${top.league} • ${formatLocalTime(top.utc_date, top.time)}</span>
+        <span style="font-size:0.76rem;color:rgba(255,255,255,0.75);">${top.country} • ${top.league} • ${formatLocalTime(top.utc_date, top.time)}</span>
         <h3>${top.home} vs ${top.away}</h3>
         <p>${firstPoint}</p>
       `;
@@ -884,22 +713,50 @@
       pickEl.textContent = top.prediction;
     }
 
-    function renderMatches() {
+    async function askAIForMatch(matchId, isSecondary = false, customQuestion = '') {
+      const list = isSecondary ? secondaryMatches : mainMatches;
+      const match = list.find(item => String(item.id) === String(matchId));
+      if (!match) return;
+
+      const boxId = `ai-reply-${isSecondary ? 'sec' : 'main'}-${matchId}`;
+      const box = document.getElementById(boxId);
+      if (!box) return;
+
+      box.style.display = 'block';
+      box.textContent = "Analyse IA en cours...";
+
+      try {
+        const res = await fetch('/api/ai-brief', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ match, question: customQuestion })
+        });
+        const data = await res.json();
+        box.textContent = data.reply || "Aucune réponse générée.";
+      } catch (err) {
+        box.textContent = "Impossible de contacter le moteur IA pour le moment.";
+      }
+    }
+
+    function submitCustomAIQuestion(matchId, isSecondary = false) {
+      const input = document.getElementById(`ai-input-${isSecondary ? 'sec' : 'main'}-${matchId}`);
+      const q = input ? input.value.trim() : '';
+      askAIForMatch(matchId, isSecondary, q);
+    }
+
+    function renderMainMatches() {
       const grid = document.getElementById('matches-grid');
       const selectedCountry = document.getElementById('country-filter').value;
+      const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
 
-      const filtered = allMatches.filter(m => {
+      const filtered = mainMatches.filter(m => {
         const matchConv = currentConviction === 'ALL' || m.conviction_code === currentConviction;
         const matchCountry = selectedCountry === 'ALL' || m.country === selectedCountry;
-        return matchConv && matchCountry;
+        return matchConv && matchCountry && matchesSearch(m, query);
       });
 
       if (!filtered.length) {
-        grid.innerHTML = `
-          <div class="state-box">
-            <p>Aucun match ne correspond à ce filtre pour le moment.</p>
-          </div>
-        `;
+        grid.innerHTML = `<div class="state-box"><p>Aucune affiche principale ne correspond à ces filtres.</p></div>`;
         return;
       }
 
@@ -910,16 +767,17 @@
         const awayCrest = m.away_crest ? `<img class="team-crest" src="${m.away_crest}" alt="${m.away}">` : `<div class="team-crest">⚽</div>`;
 
         const pointsHtml = (m.brief_points || []).map(pt => {
-          const isWarn = pt.toLowerCase().includes('vigilance') || pt.toLowerCase().includes('piège');
+          const isWarn = String(pt).toLowerCase().includes('vigilance') || String(pt).toLowerCase().includes('piège');
           return `<li class="${isWarn ? 'warning-item' : ''}">${pt}</li>`;
         }).join('');
 
+        const convCode = m.conviction_code || 'CAUTION';
         return `
           <article class="match-card">
             <div>
               <div class="card-top">
                 <span class="league-tag">${flagHtml} ${m.league}</span>
-                <span class="conviction-badge conv-${m.conviction_code}">${m.conviction_level}</span>
+                <span class="conviction-badge conv-${convCode}">${m.conviction_level || 'Un petit doute'}</span>
               </div>
 
               <div class="teams-row">
@@ -931,7 +789,7 @@
 
                 <div class="match-center">
                   <span class="match-time">${localTime}</span>
-                  <span class="exact-score-pill">Score : ${m.exact_score}</span>
+                  <span class="exact-score-pill">Score : ${m.exact_score || '1 - 0'}</span>
                 </div>
 
                 <div class="team-box">
@@ -943,58 +801,102 @@
 
               <div class="verdict-box">
                 <div class="verdict-header">
-                  <span class="verdict-label">Avis du Brief</span>
-                  <span class="verdict-conf">${m.confidence}%</span>
+                  <span>Avis du Brief</span>
+                  <span class="verdict-conf">${m.confidence || 0}%</span>
                 </div>
-                <div class="verdict-pick">${m.prediction}</div>
+                <div class="verdict-pick">${m.prediction || '—'}</div>
               </div>
             </div>
 
             <div>
               <ul class="brief-list">${pointsHtml}</ul>
-              <div class="card-metrics" style="margin-top: 14px;">
-                <span>Buts : ${m.goals_pick}</span>
-                <span>BTTS : ${m.btts}</span>
-                <span>H2H : ${m.h2h_summary || '—'}</span>
+
+              <div class="card-metrics" style="margin-top:12px;">
+                <span>Buts : ${m.goals_pick || '—'}</span>
+                <span>BTTS : ${m.btts || '—'}</span>
+                <button class="btn-ai" onclick="askAIForMatch('${m.id}', false)">Avis IA ✨</button>
               </div>
+
+              <div class="ai-prompt-row">
+                <input id="ai-input-main-${m.id}" class="ai-prompt-input" type="text" placeholder="Question rapide à l'IA sur ce match..." />
+                <button class="btn-ai" onclick="submitCustomAIQuestion('${m.id}', false)">Demander</button>
+              </div>
+
+              <div id="ai-reply-main-${m.id}" class="ai-box" style="margin-top:10px;"></div>
             </div>
           </article>
         `;
       }).join('');
     }
 
+    function renderSecondaryMatches() {
+      const secGrid = document.getElementById('secondary-grid');
+      const badge = document.getElementById('secondary-count-badge');
+      const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
+
+      const filteredSec = secondaryMatches.filter(m => matchesSearch(m, query));
+      badge.textContent = `${filteredSec.length} rencontre(s) affichée(s)`;
+
+      if (!filteredSec.length) {
+        secGrid.innerHTML = `<div class="state-box"><p>Aucune autre rencontre disponible dans cette fenêtre pour le moment.</p></div>`;
+        return;
+      }
+
+      secGrid.innerHTML = filteredSec.map(m => {
+        const localTime = formatLocalTime(m.utc_date, m.time);
+        const convCode = m.conviction_code || 'CAUTION';
+        return `
+          <div class="sec-card">
+            <div class="sec-top">
+              <span>${m.country || 'Intl'} • ${m.league || 'Match'}</span>
+              <span>${localTime}</span>
+            </div>
+            <div class="sec-teams">${m.home} vs ${m.away}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <span style="font-size:0.82rem;font-weight:700;color:var(--accent);">${m.prediction || '—'}</span>
+              <span class="conviction-badge conv-${convCode}">${m.conviction_level || 'Un petit doute'}</span>
+            </div>
+            <div class="sec-footer">
+              <span>Score : ${m.exact_score || '1 - 1'}</span>
+              <span>${m.confidence || 55}%</span>
+              <button class="btn-ai" onclick="askAIForMatch('${m.id}', true)">Avis IA ✨</button>
+            </div>
+            <div id="ai-reply-sec-${m.id}" class="ai-box"></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderMainMatches();
+      renderSecondaryMatches();
+    }
+
     async function runScan() {
       const grid = document.getElementById('matches-grid');
-      grid.innerHTML = `
-        <div class="state-box">
-          <div class="spinner"></div>
-          <p>Analyse des championnats majeurs en cours...</p>
-        </div>
-      `;
+      grid.innerHTML = `<div class="state-box"><div class="spinner"></div><p>Scan en cours...</p></div>`;
 
       try {
         const res = await fetch('/api/scan');
         const data = await res.json();
 
-        allMatches = data.matches || [];
-        document.getElementById('window-badge').textContent = `Fenêtre : ${data.time_window || 'Active'}`;
+        mainMatches = Array.isArray(data.matches) ? data.matches : [];
+        secondaryMatches = Array.isArray(data.secondary_matches) ? data.secondary_matches : [];
 
-        // KPIs
-        document.getElementById('kpi-total').textContent = allMatches.length;
-        document.getElementById('kpi-high').textContent = allMatches.filter(m => m.conviction_code === 'HIGH').length;
-        const uniqueLeagues = new Set(allMatches.map(m => m.league));
-        document.getElementById('kpi-leagues').textContent = uniqueLeagues.size;
+        document.getElementById('window-badge').textContent = `Fenêtre : ${data.time_window || 'Active'}`;
+        document.getElementById('kpi-total').textContent = data.total_available ?? (mainMatches.length + secondaryMatches.length);
+        document.getElementById('kpi-main').textContent = mainMatches.length;
+        document.getElementById('kpi-secondary').textContent = secondaryMatches.length;
+        document.getElementById('kpi-high').textContent = mainMatches.filter(m => m.conviction_code === 'HIGH').length;
 
         populateCountries(data.countries || []);
-        updateSpotlight(allMatches);
-        renderMatches();
+        updateSpotlight(mainMatches);
+        renderAll();
       } catch (err) {
-        grid.innerHTML = `
-          <div class="state-box">
-            <p style="color: var(--caution); font-weight: 700;">Impossible de joindre /api/scan</p>
-            <p style="font-size: 0.85rem; margin-top: 6px;">Vérifie que le serveur Flask est bien démarré.</p>
-          </div>
-        `;
+        mainMatches = [];
+        secondaryMatches = [];
+        grid.innerHTML = `<div class="state-box"><p style="font-weight:700;">Scan temporairement indisponible — réessaie dans un instant.</p></div>`;
+        renderSecondaryMatches();
       }
     }
 

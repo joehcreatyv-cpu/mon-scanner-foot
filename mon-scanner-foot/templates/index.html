@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FootScan AI — Le Brief & Autres Rencontres</title>
+  <title>FootScan AI — Le Brief, Autres Rencontres & Avis IA</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -126,6 +126,24 @@
       border-color: #e33e10;
     }
 
+    .btn-ai {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-ai:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
     .hero {
       padding: 48px 0 32px;
       display: grid;
@@ -223,7 +241,6 @@
     .stat-num { font-size: 1.75rem; font-weight: 800; line-height: 1.1; }
     .stat-label { font-size: 0.8rem; color: var(--ink-muted); margin-top: 4px; font-weight: 600; }
 
-    /* VIEW SWITCHER TABS */
     .view-bar {
       display: flex;
       flex-wrap: wrap;
@@ -371,6 +388,9 @@
     .card-metrics {
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
       padding-top: 10px;
       border-top: 1px solid var(--border);
       font-size: 0.76rem;
@@ -378,7 +398,34 @@
       font-weight: 600;
     }
 
-    /* SECONDARY SECTION (NEW DEDICATED INTERFACE) */
+    .ai-box {
+      display: none;
+      background: #141418;
+      color: #F4F4F6;
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      white-space: pre-line;
+      border-left: 3px solid var(--accent);
+    }
+
+    .ai-prompt-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .ai-prompt-input {
+      flex: 1;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-family: inherit;
+      font-size: 0.76rem;
+    }
+
     .secondary-panel {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -425,6 +472,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
       padding-top: 8px;
       border-top: 1px solid var(--border);
       font-size: 0.78rem;
@@ -443,375 +492,4 @@
 
     .spinner {
       width: 30px;
-      height: 30px;
-      border: 3px solid var(--border);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      margin: 0 auto 12px;
-    }
-
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 24px 0 36px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.84rem;
-      color: var(--ink-muted);
-    }
-
-    @media (max-width: 900px) {
-      .hero { grid-template-columns: 1fr; }
-      .kpi-band { grid-template-columns: repeat(2, 1fr); }
-    }
-  </style>
-</head>
-<body>
-
-  <header>
-    <div class="container nav-inner">
-      <div class="brand">
-        <div class="brand-mark">FS</div>
-        <span>FootScan AI</span>
-      </div>
-      <button class="btn-pill" onclick="runScan()">
-        <span>Actualiser le Scan</span>
-        <span>↗</span>
-      </button>
-    </div>
-  </header>
-
-  <main class="container">
-    <section class="hero">
-      <div>
-        <div class="eyebrow"><span class="dot"></span> SUPER SCAN RÉSILIENTS • DOUBLE VUE</div>
-        <h1>LE BRIEF PRINCIPAL & <span>TOUTES LES RENCONTRES.</span></h1>
-        <p>Retrouve les analyses détaillées façon « Le Brief » en vue principale, et accède à l'ensemble des autres matchs disponibles dans la fenêtre de scan via l'espace secondaire dédié.</p>
-        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
-          <button class="btn-pill btn-accent" onclick="runScan()">Lancer le Super Scan ↗</button>
-          <span id="window-badge" class="league-tag">Fenêtre : Chargement...</span>
-        </div>
-      </div>
-
-      <div class="hero-visual">
-        <span class="visual-badge">TOP CONVICTION DU SCAN</span>
-        <div class="visual-spotlight" id="spotlight-card">
-          <h3>En attente du scan...</h3>
-          <p>Récupération des rencontres et calcul des probabilités.</p>
-        </div>
-        <div class="visual-footer">
-          <span id="spotlight-conv">Conviction : —</span>
-          <strong id="spotlight-pick" style="color:#FF8E70;">—</strong>
-        </div>
-      </div>
-    </section>
-
-    <section class="kpi-band">
-      <div class="stat-box">
-        <div class="stat-num" id="kpi-total">0</div>
-        <div class="stat-label">Total matchs détectés</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num" id="kpi-main" style="color: var(--accent);">0</div>
-        <div class="stat-label">Sélection Le Brief</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num" id="kpi-secondary">0</div>
-        <div class="stat-label">Autres rencontres (2e vue)</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num" id="kpi-high" style="color: var(--high);">0</div>
-        <div class="stat-label">Avis « Je suis sûr »</div>
-      </div>
-    </section>
-
-    <div class="view-bar">
-      <div class="tabs">
-        <button class="tab-btn active" data-view="BOTH" onclick="switchView('BOTH', this)">Vue Complète</button>
-        <button class="tab-btn" data-view="MAIN" onclick="switchView('MAIN', this)">Sélection Le Brief</button>
-        <button class="tab-btn" data-view="SECONDARY" onclick="switchView('SECONDARY', this)">Autres Rencontres (2e Partie)</button>
-      </div>
-      <input type="text" id="search-input" class="search-input" placeholder="Rechercher équipe ou ligue..." oninput="renderAll()" />
-    </div>
-
-    <!-- PARTIE 1 : SÉLECTION PRINCIPALE -->
-    <section id="main-section">
-      <div class="section-head">
-        <div>
-          <div class="eyebrow"><span class="dot"></span> PARTIE 1 • ANALYSE APPROFONDIE</div>
-          <h2>Affiches <span>Le Brief</span></h2>
-        </div>
-        <div class="filters">
-          <button class="filter-chip active" data-filter="ALL" onclick="setConvictionFilter('ALL', this)">Tous</button>
-          <button class="filter-chip" data-filter="HIGH" onclick="setConvictionFilter('HIGH', this)">Je suis sûr</button>
-          <button class="filter-chip" data-filter="MEDIUM" onclick="setConvictionFilter('MEDIUM', this)">Je le sens bien</button>
-          <button class="filter-chip" data-filter="CAUTION" onclick="setConvictionFilter('CAUTION', this)">Un petit doute</button>
-          <select id="country-filter" class="country-select" onchange="renderMainMatches()">
-            <option value="ALL">Tous les pays</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="matches-grid" id="matches-grid">
-        <div class="state-box">
-          <div class="spinner"></div>
-          <p>Scan des rencontres en cours...</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- PARTIE 2 : INTERFACE SECONDAIRE POUR TOUTES LES AUTRES RENCONTRES -->
-    <section id="secondary-section" class="secondary-panel">
-      <div class="section-head" style="margin-bottom: 8px;">
-        <div>
-          <div class="eyebrow"><span class="dot"></span> PARTIE 2 • FENÊTRE DE SCAN COMPLÈTE</div>
-          <h2>Autres Rencontres <span>Disponibles</span></h2>
-        </div>
-        <span id="secondary-count-badge" class="league-tag">0 rencontre secondaire</span>
-      </div>
-      <p style="font-size:0.88rem;color:var(--ink-muted);">
-        Toutes les autres rencontres présentes sur la fenêtre de scan (hors sélection principale) sont regroupées ici pour consultation rapide.
-      </p>
-
-      <div class="secondary-grid" id="secondary-grid">
-        <div class="state-box"><p>Chargement des autres rencontres...</p></div>
-      </div>
-    </section>
-
-    <footer>
-      <div class="brand">
-        <div class="brand-mark" style="width:28px;height:28px;font-size:0.85rem;">FS</div>
-        <span>FootScan AI</span>
-      </div>
-      <span>Architecture résiliente • Sélection principale + Autres rencontres</span>
-    </footer>
-  </main>
-
-  <script>
-    let mainMatches = [];
-    let secondaryMatches = [];
-    let currentConviction = 'ALL';
-    let currentView = 'BOTH';
-
-    function formatLocalTime(utcStr, fallbackTime) {
-      if (!utcStr) return fallbackTime || '--:--';
-      const d = new Date(utcStr);
-      if (isNaN(d.getTime())) return fallbackTime || '--:--';
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    }
-
-    function matchesSearch(m, query) {
-      if (!query) return true;
-      const hay = `${m.home || ''} ${m.away || ''} ${m.league || ''} ${m.country || ''}`.toLowerCase();
-      return hay.includes(query);
-    }
-
-    function switchView(view, btn) {
-      currentView = view;
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      document.getElementById('main-section').style.display = (view === 'BOTH' || view === 'MAIN') ? 'block' : 'none';
-      document.getElementById('secondary-section').style.display = (view === 'BOTH' || view === 'SECONDARY') ? 'block' : 'none';
-    }
-
-    function setConvictionFilter(code, el) {
-      currentConviction = code;
-      document.querySelectorAll('.filter-chip').forEach(btn => btn.classList.remove('active'));
-      el.classList.add('active');
-      renderMainMatches();
-    }
-
-    function populateCountries(countries) {
-      const select = document.getElementById('country-filter');
-      const currentVal = select.value;
-      select.innerHTML = '<option value="ALL">Tous les pays</option>';
-      (countries || []).forEach(c => {
-        const opt = document.createElement('option');
-        opt.value = c.country_name;
-        const total = (c.leagues || []).reduce((acc, l) => acc + ((l.matches || []).length), 0);
-        opt.textContent = `${c.country_name} (${total})`;
-        select.appendChild(opt);
-      });
-      if ([...select.options].some(o => o.value === currentVal)) {
-        select.value = currentVal;
-      }
-    }
-
-    function updateSpotlight(matches) {
-      const card = document.getElementById('spotlight-card');
-      const convEl = document.getElementById('spotlight-conv');
-      const pickEl = document.getElementById('spotlight-pick');
-
-      if (!matches.length) {
-        card.innerHTML = '<h3>Scan prêt</h3><p>Consultez la partie « Autres Rencontres » pour voir l\'ensemble des matchs disponibles.</p>';
-        convEl.textContent = 'Conviction : —';
-        pickEl.textContent = '—';
-        return;
-      }
-
-      const top = matches[0];
-      const firstPoint = (top.brief_points && top.brief_points[0]) ? top.brief_points[0] : 'Analyse statistique disponible.';
-      card.innerHTML = `
-        <span style="font-size:0.76rem;color:rgba(255,255,255,0.75);">${top.country} • ${top.league} • ${formatLocalTime(top.utc_date, top.time)}</span>
-        <h3>${top.home} vs ${top.away}</h3>
-        <p>${firstPoint}</p>
-      `;
-      convEl.textContent = `${top.conviction_level} (${top.confidence}%)`;
-      pickEl.textContent = top.prediction;
-    }
-
-    function renderMainMatches() {
-      const grid = document.getElementById('matches-grid');
-      const selectedCountry = document.getElementById('country-filter').value;
-      const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
-
-      const filtered = mainMatches.filter(m => {
-        const matchConv = currentConviction === 'ALL' || m.conviction_code === currentConviction;
-        const matchCountry = selectedCountry === 'ALL' || m.country === selectedCountry;
-        return matchConv && matchCountry && matchesSearch(m, query);
-      });
-
-      if (!filtered.length) {
-        grid.innerHTML = `<div class="state-box"><p>Aucune affiche principale ne correspond à ces filtres.</p></div>`;
-        return;
-      }
-
-      grid.innerHTML = filtered.map(m => {
-        const localTime = formatLocalTime(m.utc_date, m.time);
-        const flagHtml = m.flag ? `<img src="${m.flag}" alt="${m.country}">` : '';
-        const homeCrest = m.home_crest ? `<img class="team-crest" src="${m.home_crest}" alt="${m.home}">` : `<div class="team-crest">⚽</div>`;
-        const awayCrest = m.away_crest ? `<img class="team-crest" src="${m.away_crest}" alt="${m.away}">` : `<div class="team-crest">⚽</div>`;
-
-        const pointsHtml = (m.brief_points || []).map(pt => {
-          const isWarn = String(pt).toLowerCase().includes('vigilance') || String(pt).toLowerCase().includes('piège');
-          return `<li class="${isWarn ? 'warning-item' : ''}">${pt}</li>`;
-        }).join('');
-
-        const convCode = m.conviction_code || 'CAUTION';
-        return `
-          <article class="match-card">
-            <div>
-              <div class="card-top">
-                <span class="league-tag">${flagHtml} ${m.league}</span>
-                <span class="conviction-badge conv-${convCode}">${m.conviction_level || 'Un petit doute'}</span>
-              </div>
-
-              <div class="teams-row">
-                <div class="team-box">
-                  ${homeCrest}
-                  <div class="team-name">${m.home}</div>
-                  <div class="form-pills">${m.home_form || 'N/A'}</div>
-                </div>
-
-                <div class="match-center">
-                  <span class="match-time">${localTime}</span>
-                  <span class="exact-score-pill">Score : ${m.exact_score || '1 - 0'}</span>
-                </div>
-
-                <div class="team-box">
-                  ${awayCrest}
-                  <div class="team-name">${m.away}</div>
-                  <div class="form-pills">${m.away_form || 'N/A'}</div>
-                </div>
-              </div>
-
-              <div class="verdict-box">
-                <div class="verdict-header">
-                  <span>Avis du Brief</span>
-                  <span class="verdict-conf">${m.confidence || 0}%</span>
-                </div>
-                <div class="verdict-pick">${m.prediction || '—'}</div>
-              </div>
-            </div>
-
-            <div>
-              <ul class="brief-list">${pointsHtml}</ul>
-              <div class="card-metrics" style="margin-top:12px;">
-                <span>Buts : ${m.goals_pick || '—'}</span>
-                <span>BTTS : ${m.btts || '—'}</span>
-                <span>H2H : ${m.h2h_summary || '—'}</span>
-              </div>
-            </div>
-          </article>
-        `;
-      }).join('');
-    }
-
-    function renderSecondaryMatches() {
-      const secGrid = document.getElementById('secondary-grid');
-      const badge = document.getElementById('secondary-count-badge');
-      const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
-
-      const filteredSec = secondaryMatches.filter(m => matchesSearch(m, query));
-      badge.textContent = `${filteredSec.length} rencontre(s) affichée(s)`;
-
-      if (!filteredSec.length) {
-        secGrid.innerHTML = `<div class="state-box"><p>Aucune autre rencontre disponible dans cette fenêtre pour le moment.</p></div>`;
-        return;
-      }
-
-      secGrid.innerHTML = filteredSec.map(m => {
-        const localTime = formatLocalTime(m.utc_date, m.time);
-        const convCode = m.conviction_code || 'CAUTION';
-        return `
-          <div class="sec-card">
-            <div class="sec-top">
-              <span>${m.country || 'Intl'} • ${m.league || 'Match'}</span>
-              <span>${localTime}</span>
-            </div>
-            <div class="sec-teams">${m.home} vs ${m.away}</div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <span style="font-size:0.82rem;font-weight:700;color:var(--accent);">${m.prediction || '—'}</span>
-              <span class="conviction-badge conv-${convCode}">${m.conviction_level || 'Un petit doute'}</span>
-            </div>
-            <div class="sec-footer">
-              <span>Score : ${m.exact_score || '1 - 1'}</span>
-              <span>Buts : ${m.goals_pick || 'Plus de 1.5 Buts'}</span>
-              <span>${m.confidence || 55}%</span>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderAll() {
-      renderMainMatches();
-      renderSecondaryMatches();
-    }
-
-    async function runScan() {
-      const grid = document.getElementById('matches-grid');
-      grid.innerHTML = `<div class="state-box"><div class="spinner"></div><p>Scan en cours...</p></div>`;
-
-      try {
-        const res = await fetch('/api/scan');
-        const data = await res.json();
-
-        mainMatches = Array.isArray(data.matches) ? data.matches : [];
-        secondaryMatches = Array.isArray(data.secondary_matches) ? data.secondary_matches : [];
-
-        document.getElementById('window-badge').textContent = `Fenêtre : ${data.time_window || 'Active'}`;
-        document.getElementById('kpi-total').textContent = data.total_available ?? (mainMatches.length + secondaryMatches.length);
-        document.getElementById('kpi-main').textContent = mainMatches.length;
-        document.getElementById('kpi-secondary').textContent = secondaryMatches.length;
-        document.getElementById('kpi-high').textContent = mainMatches.filter(m => m.conviction_code === 'HIGH').length;
-
-        populateCountries(data.countries || []);
-        updateSpotlight(mainMatches);
-        renderAll();
-      } catch (err) {
-        mainMatches = [];
-        secondaryMatches = [];
-        grid.innerHTML = `<div class="state-box"><p style="font-weight:700;">Scan temporairement indisponible — réessaie dans un instant.</p></div>`;
-        renderSecondaryMatches();
-      }
-    }
-
-    document.addEventListener('DOMContentLoaded', runScan);
-  </script>
-</body>
-</html>
+      height:

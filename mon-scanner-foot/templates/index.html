@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FootScan AI — Le Brief, Autres Rencontres & Avis IA</title>
+  <title>FootScan AI — Le Brief, Autres Rencontres, Avis IA & Historique</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -536,9 +536,9 @@
   <main class="container">
     <section class="hero">
       <div>
-        <div class="eyebrow"><span class="dot"></span> SUPER SCAN + MOTEUR IA INTÉGRÉ</div>
-        <h1>LE BRIEF PRINCIPAL, <span>AUTRES MATCHS</span> & AVIS IA.</h1>
-        <p>Analyse multi-agents « Le Brief », vue complète des autres rencontres disponibles dans la fenêtre de scan et moteur IA interactif sur chaque match.</p>
+        <div class="eyebrow"><span class="dot"></span> SUPER SCAN + MOTEUR IA + HISTORIQUE</div>
+        <h1>LE BRIEF PRINCIPAL, <span>AUTRES MATCHS</span> & RÉSULTATS.</h1>
+        <p>Analyse multi-agents « Le Brief », vue complète des autres rencontres disponibles dans la fenêtre de scan, moteur IA interactif et suivi des réussites/échecs.</p>
         <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
           <button class="btn-pill btn-accent" onclick="runScan()">Lancer le Super Scan ↗</button>
           <span id="window-badge" class="league-tag">Fenêtre : Chargement...</span>
@@ -582,6 +582,7 @@
         <button class="tab-btn active" data-view="BOTH" onclick="switchView('BOTH', this)">Vue Complète</button>
         <button class="tab-btn" data-view="MAIN" onclick="switchView('MAIN', this)">Sélection Le Brief</button>
         <button class="tab-btn" data-view="SECONDARY" onclick="switchView('SECONDARY', this)">Autres Rencontres (2e Partie)</button>
+        <button class="tab-btn" data-view="HISTORY" onclick="switchView('HISTORY', this)">Historique & Apprentissage (3e Partie)</button>
       </div>
       <input type="text" id="search-input" class="search-input" placeholder="Rechercher équipe ou ligue..." oninput="renderAll()" />
     </div>
@@ -630,18 +631,39 @@
       </div>
     </section>
 
+    <!-- PARTIE 3 : HISTORIQUE DES ÉVÉNEMENTS SÉLECTIONNÉS & RÉSULTATS -->
+    <section id="history-section" class="secondary-panel">
+      <div class="section-head" style="margin-bottom: 8px;">
+        <div>
+          <div class="eyebrow"><span class="dot"></span> PARTIE 3 • MÉMOIRE & AUTO-APPRENTISSAGE</div>
+          <h2>Historique des Événements <span>Sélectionnés & Résultats</span></h2>
+        </div>
+        <span id="history-rate-badge" class="league-tag">Taux global : —</span>
+      </div>
+      <p style="font-size:0.88rem;color:var(--ink-muted);">
+        Suivi des analyses enregistrées (« Je suis sûr », « Je le sens bien », « Un petit doute ») avec leurs résultats réels pour faire évoluer nos multi-agents IA.
+      </p>
+
+      <div id="conviction-learning-stats" class="secondary-grid" style="margin-bottom: 18px;"></div>
+      <div id="history-events-grid" class="secondary-grid">
+        <div class="state-box"><p>Chargement de l'historique...</p></div>
+      </div>
+    </section>
+
     <footer>
       <div class="brand">
         <div class="brand-mark" style="width:28px;height:28px;font-size:0.85rem;">FS</div>
         <span>FootScan AI</span>
       </div>
-      <span>Moteur multi-agents + Gemini AI • Vue principale & secondaire</span>
+      <span>Moteur multi-agents + Gemini AI + Historique • Vue principale, secondaire & résultats</span>
     </footer>
   </main>
 
   <script>
     let mainMatches = [];
     let secondaryMatches = [];
+    let historyRecords = [];
+    let learningSummary = null;
     let currentConviction = 'ALL';
     let currentView = 'BOTH';
 
@@ -665,6 +687,7 @@
 
       document.getElementById('main-section').style.display = (view === 'BOTH' || view === 'MAIN') ? 'block' : 'none';
       document.getElementById('secondary-section').style.display = (view === 'BOTH' || view === 'SECONDARY') ? 'block' : 'none';
+      document.getElementById('history-section').style.display = (view === 'BOTH' || view === 'HISTORY') ? 'block' : 'none';
     }
 
     function setConvictionFilter(code, el) {
@@ -696,7 +719,7 @@
       const pickEl = document.getElementById('spotlight-pick');
 
       if (!matches.length) {
-        card.innerHTML = '<h3>Scan prêt</h3><p>Consultez la partie « Autres Rencontres » pour voir l\'ensemble des matchs disponibles.</p>';
+        card.innerHTML = '<h3>Scan prêt</h3><p>Consultez la partie « Autres Rencontres » ou « Historique » pour voir les matchs et résultats.</p>';
         convEl.textContent = 'Conviction : —';
         pickEl.textContent = '—';
         return;
@@ -867,9 +890,76 @@
       }).join('');
     }
 
+    function renderHistory() {
+      const statsBox = document.getElementById('conviction-learning-stats');
+      const grid = document.getElementById('history-events-grid');
+      const badge = document.getElementById('history-rate-badge');
+      const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
+
+      const summary = learningSummary || {};
+      const rateText = (summary.global_win_rate !== null && summary.global_win_rate !== undefined)
+        ? `${summary.global_win_rate}% (${summary.total_wins || 0} Réussis / ${summary.total_losses || 0} Ratés)`
+        : 'En attente de résultats';
+      badge.textContent = `Taux global : ${rateText}`;
+
+      const byConv = summary.by_conviction || {};
+      statsBox.innerHTML = ['HIGH', 'MEDIUM', 'CAUTION'].map(code => {
+        const info = byConv[code] || { label: code, wins: 0, losses: 0, pending: 0, win_rate: null };
+        const rateLabel = (info.win_rate !== null && info.win_rate !== undefined) ? `${info.win_rate}%` : '—';
+        return `
+          <div class="sec-card">
+            <div class="sec-top">
+              <span class="conviction-badge conv-${code}">${info.label}</span>
+              <strong>${rateLabel}</strong>
+            </div>
+            <div class="sec-footer">
+              <span style="color:var(--high);">Réussis : ${info.wins || 0}</span>
+              <span style="color:var(--caution);">Ratés : ${info.losses || 0}</span>
+              <span>En cours : ${info.pending || 0}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const filteredHistory = (Array.isArray(historyRecords) ? historyRecords : []).filter(r => matchesSearch(r, query));
+
+      if (!filteredHistory.length) {
+        grid.innerHTML = `<div class="state-box"><p>Aucun événement archivé pour le moment. Les sélections du Brief apparaîtront ici avec leurs résultats dès qu'ils seront terminés.</p></div>`;
+        return;
+      }
+
+      grid.innerHTML = filteredHistory.map(r => {
+        const outcome = r.outcome || 'PENDING';
+        const statusLabel = outcome === 'WIN' ? '✅ Réussi' : (outcome === 'LOSS' ? '❌ Raté' : '⏳ En attente');
+        const statusColor = outcome === 'WIN' ? 'var(--high)' : (outcome === 'LOSS' ? 'var(--caution)' : 'var(--ink-muted)');
+        const scoreInfo = r.final_score ? `Score final : ${r.final_score}` : `Score prévu : ${r.exact_score || '—'}`;
+        const localTime = formatLocalTime(r.utc_date, r.time);
+        const convCode = r.conviction_code || 'CAUTION';
+
+        return `
+          <div class="sec-card">
+            <div class="sec-top">
+              <span>${r.league || 'Match'} • ${localTime}</span>
+              <span style="color:${statusColor};font-weight:800;">${statusLabel}</span>
+            </div>
+            <div class="sec-teams">${r.home || 'Domicile'} vs ${r.away || 'Extérieur'}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <span style="font-size:0.82rem;font-weight:700;color:var(--accent);">${r.prediction || '—'}</span>
+              <span class="conviction-badge conv-${convCode}">${r.conviction_level || '—'}</span>
+            </div>
+            <div class="sec-footer">
+              <span>${scoreInfo}</span>
+              <span>Confiance : ${r.confidence || 0}%</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderAll() {
       renderMainMatches();
       renderSecondaryMatches();
+      renderHistory();
     }
 
     async function runScan() {
@@ -882,6 +972,8 @@
 
         mainMatches = Array.isArray(data.matches) ? data.matches : [];
         secondaryMatches = Array.isArray(data.secondary_matches) ? data.secondary_matches : [];
+        historyRecords = Array.isArray(data.history) ? data.history : [];
+        learningSummary = data.learning_summary || null;
 
         document.getElementById('window-badge').textContent = `Fenêtre : ${data.time_window || 'Active'}`;
         document.getElementById('kpi-total').textContent = data.total_available ?? (mainMatches.length + secondaryMatches.length);
@@ -897,6 +989,7 @@
         secondaryMatches = [];
         grid.innerHTML = `<div class="state-box"><p style="font-weight:700;">Scan temporairement indisponible — réessaie dans un instant.</p></div>`;
         renderSecondaryMatches();
+        renderHistory();
       }
     }
 

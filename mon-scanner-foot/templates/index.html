@@ -16,6 +16,8 @@
       --ink-muted: #686870;
       --accent: #FF4D1C;
       --border: #E6E6EA;
+      --header-bg: rgba(250, 250, 250, 0.9);
+      --list-text: #323238;
       --high: #118D57;
       --high-bg: #E8F8F0;
       --med: #D96B00;
@@ -27,6 +29,25 @@
       --shadow: 0 12px 32px rgba(15, 15, 17, 0.05);
     }
 
+    body.dark-mode {
+      --bg: #0C0C0F;
+      --surface: #15151A;
+      --surface-soft: #1E1E26;
+      --ink: #F5F5F7;
+      --ink-muted: #9A9AA6;
+      --accent: #FF5B2E;
+      --border: #282832;
+      --header-bg: rgba(12, 12, 15, 0.88);
+      --list-text: #D4D4DC;
+      --high: #2BD48A;
+      --high-bg: rgba(17, 141, 87, 0.18);
+      --med: #FFA94D;
+      --med-bg: rgba(217, 107, 0, 0.18);
+      --caution: #FF6B6B;
+      --caution-bg: rgba(201, 42, 42, 0.2);
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
@@ -35,6 +56,7 @@
       color: var(--ink);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
     }
 
     .container {
@@ -47,9 +69,10 @@
       position: sticky;
       top: 0;
       z-index: 50;
-      background: rgba(250, 250, 250, 0.9);
+      background: var(--header-bg);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
     }
 
     .nav-inner {
@@ -58,6 +81,12 @@
       align-items: center;
       justify-content: space-between;
       gap: 16px;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
 
     .brand {
@@ -74,7 +103,7 @@
       height: 34px;
       border-radius: 10px;
       background: var(--ink);
-      color: #fff;
+      color: var(--surface);
       display: grid;
       place-items: center;
       font-weight: 800;
@@ -100,7 +129,7 @@
       border-radius: 999px;
       font-weight: 600;
       font-size: 0.88rem;
-      border: 1px solid var(--ink);
+      border: 1px solid var(--border);
       background: var(--surface);
       color: var(--ink);
       cursor: pointer;
@@ -108,8 +137,9 @@
     }
 
     .btn-pill:hover {
+      border-color: var(--ink);
       background: var(--ink);
-      color: #fff;
+      color: var(--surface);
     }
 
     .btn-accent {
@@ -124,6 +154,7 @@
     .btn-accent:hover {
       background: #e33e10;
       border-color: #e33e10;
+      color: #fff;
     }
 
     .btn-ai {
@@ -270,7 +301,7 @@
 
     .tab-btn.active {
       background: var(--ink);
-      color: #fff;
+      color: var(--surface);
     }
 
     .search-input {
@@ -278,6 +309,7 @@
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--bg);
+      color: var(--ink);
       font-family: inherit;
       font-size: 0.84rem;
       min-width: 220px;
@@ -309,7 +341,7 @@
       cursor: pointer;
     }
 
-    .filter-chip.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .filter-chip.active { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 
     .matches-grid {
       display: grid;
@@ -366,7 +398,7 @@
     .form-pills { font-size: 0.7rem; font-weight: 700; color: var(--ink-muted); }
 
     .match-center { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-    .match-time { font-size: 0.82rem; font-weight: 800; background: var(--ink); color: #fff; padding: 3px 9px; border-radius: 7px; }
+    .match-time { font-size: 0.82rem; font-weight: 800; background: var(--ink); color: var(--surface); padding: 3px 9px; border-radius: 7px; }
     .exact-score-pill { font-size: 0.74rem; font-weight: 700; color: var(--accent); }
 
     .verdict-box {
@@ -380,7 +412,7 @@
     .verdict-conf { color: var(--accent); font-weight: 800; }
     .verdict-pick { font-size: 1rem; font-weight: 800; }
 
-    .brief-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; color: #323238; }
+    .brief-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; color: var(--list-text); }
     .brief-list li { position: relative; padding-left: 14px; }
     .brief-list li::before { content: "•"; position: absolute; left: 0; color: var(--accent); font-weight: 800; }
     .brief-list li.warning-item { color: var(--caution); font-weight: 600; }
@@ -402,6 +434,7 @@
       display: none;
       background: #141418;
       color: #F4F4F6;
+      border: 1px solid var(--border);
       border-radius: var(--radius-md);
       padding: 12px 14px;
       font-size: 0.8rem;
@@ -422,6 +455,7 @@
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--bg);
+      color: var(--ink);
       font-family: inherit;
       font-size: 0.76rem;
     }
@@ -526,10 +560,16 @@
         <div class="brand-mark">FS</div>
         <span>FootScan AI</span>
       </div>
-      <button class="btn-pill" onclick="runScan()">
-        <span>Actualiser le Scan</span>
-        <span>↗</span>
-      </button>
+      <div class="nav-actions">
+        <button id="theme-toggle-btn" class="btn-pill" type="button" onclick="toggleDarkMode()" aria-label="Basculer le mode sombre">
+          <span id="theme-icon">🌙</span>
+          <span id="theme-label">Mode Sombre</span>
+        </button>
+        <button class="btn-pill" type="button" onclick="runScan()">
+          <span>Actualiser le Scan</span>
+          <span>↗</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -540,7 +580,7 @@
         <h1>LE BRIEF PRINCIPAL, <span>AUTRES MATCHS</span> & RÉSULTATS.</h1>
         <p>Analyse multi-agents « Le Brief », vue complète des autres rencontres disponibles dans la fenêtre de scan, moteur IA interactif et suivi des réussites/échecs.</p>
         <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
-          <button class="btn-pill btn-accent" onclick="runScan()">Lancer le Super Scan ↗</button>
+          <button class="btn-pill btn-accent" type="button" onclick="runScan()">Lancer le Super Scan ↗</button>
           <span id="window-badge" class="league-tag">Fenêtre : Chargement...</span>
         </div>
       </div>
@@ -579,10 +619,10 @@
 
     <div class="view-bar">
       <div class="tabs">
-        <button class="tab-btn active" data-view="BOTH" onclick="switchView('BOTH', this)">Vue Complète</button>
-        <button class="tab-btn" data-view="MAIN" onclick="switchView('MAIN', this)">Sélection Le Brief</button>
-        <button class="tab-btn" data-view="SECONDARY" onclick="switchView('SECONDARY', this)">Autres Rencontres (2e Partie)</button>
-        <button class="tab-btn" data-view="HISTORY" onclick="switchView('HISTORY', this)">Historique & Apprentissage (3e Partie)</button>
+        <button class="tab-btn active" type="button" data-view="BOTH" onclick="switchView('BOTH', this)">Vue Complète</button>
+        <button class="tab-btn" type="button" data-view="MAIN" onclick="switchView('MAIN', this)">Sélection Le Brief</button>
+        <button class="tab-btn" type="button" data-view="SECONDARY" onclick="switchView('SECONDARY', this)">Autres Rencontres (2e Partie)</button>
+        <button class="tab-btn" type="button" data-view="HISTORY" onclick="switchView('HISTORY', this)">Historique & Apprentissage (3e Partie)</button>
       </div>
       <input type="text" id="search-input" class="search-input" placeholder="Rechercher équipe ou ligue..." oninput="renderAll()" />
     </div>
@@ -595,10 +635,10 @@
           <h2>Affiches <span>Le Brief</span></h2>
         </div>
         <div class="filters">
-          <button class="filter-chip active" data-filter="ALL" onclick="setConvictionFilter('ALL', this)">Tous</button>
-          <button class="filter-chip" data-filter="HIGH" onclick="setConvictionFilter('HIGH', this)">Je suis sûr</button>
-          <button class="filter-chip" data-filter="MEDIUM" onclick="setConvictionFilter('MEDIUM', this)">Je le sens bien</button>
-          <button class="filter-chip" data-filter="CAUTION" onclick="setConvictionFilter('CAUTION', this)">Un petit doute</button>
+          <button class="filter-chip active" type="button" data-filter="ALL" onclick="setConvictionFilter('ALL', this)">Tous</button>
+          <button class="filter-chip" type="button" data-filter="HIGH" onclick="setConvictionFilter('HIGH', this)">Je suis sûr</button>
+          <button class="filter-chip" type="button" data-filter="MEDIUM" onclick="setConvictionFilter('MEDIUM', this)">Je le sens bien</button>
+          <button class="filter-chip" type="button" data-filter="CAUTION" onclick="setConvictionFilter('CAUTION', this)">Un petit doute</button>
           <select id="country-filter" class="country-select" onchange="renderMainMatches()">
             <option value="ALL">Tous les pays</option>
           </select>
@@ -666,6 +706,36 @@
     let learningSummary = null;
     let currentConviction = 'ALL';
     let currentView = 'BOTH';
+
+    function applyTheme(isDark) {
+      document.body.classList.toggle('dark-mode', Boolean(isDark));
+      const iconEl = document.getElementById('theme-icon');
+      const labelEl = document.getElementById('theme-label');
+      if (iconEl) iconEl.textContent = isDark ? '☀️' : '🌙';
+      if (labelEl) labelEl.textContent = isDark ? 'Mode Clair' : 'Mode Sombre';
+    }
+
+    function toggleDarkMode() {
+      const nextDark = !document.body.classList.contains('dark-mode');
+      applyTheme(nextDark);
+      try {
+        localStorage.setItem('footscan_theme', nextDark ? 'dark' : 'light');
+      } catch (e) {}
+    }
+
+    (function initTheme() {
+      let savedTheme = null;
+      try {
+        savedTheme = localStorage.getItem('footscan_theme');
+      } catch (e) {}
+      if (savedTheme === 'dark') {
+        applyTheme(true);
+      } else if (!savedTheme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        applyTheme(true);
+      } else {
+        applyTheme(false);
+      }
+    })();
 
     function formatLocalTime(utcStr, fallbackTime) {
       if (!utcStr) return fallbackTime || '--:--';
@@ -837,12 +907,12 @@
               <div class="card-metrics" style="margin-top:12px;">
                 <span>Buts : ${m.goals_pick || '—'}</span>
                 <span>BTTS : ${m.btts || '—'}</span>
-                <button class="btn-ai" onclick="askAIForMatch('${m.id}', false)">Avis IA ✨</button>
+                <button class="btn-ai" type="button" onclick="askAIForMatch('${m.id}', false)">Avis IA ✨</button>
               </div>
 
               <div class="ai-prompt-row">
                 <input id="ai-input-main-${m.id}" class="ai-prompt-input" type="text" placeholder="Question rapide à l'IA sur ce match..." />
-                <button class="btn-ai" onclick="submitCustomAIQuestion('${m.id}', false)">Demander</button>
+                <button class="btn-ai" type="button" onclick="submitCustomAIQuestion('${m.id}', false)">Demander</button>
               </div>
 
               <div id="ai-reply-main-${m.id}" class="ai-box" style="margin-top:10px;"></div>
@@ -882,7 +952,7 @@
             <div class="sec-footer">
               <span>Score : ${m.exact_score || '1 - 1'}</span>
               <span>${m.confidence || 55}%</span>
-              <button class="btn-ai" onclick="askAIForMatch('${m.id}', true)">Avis IA ✨</button>
+              <button class="btn-ai" type="button" onclick="askAIForMatch('${m.id}', true)">Avis IA ✨</button>
             </div>
             <div id="ai-reply-sec-${m.id}" class="ai-box"></div>
           </div>

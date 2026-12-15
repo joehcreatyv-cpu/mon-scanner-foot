@@ -1,4 +1,5 @@
 import os
+import json
 import math
 import time
 import requests
@@ -16,12 +17,23 @@ GEMINI_API_KEY = os.environ.get(
     "GEMINI_API_KEY",
     "AQ.Ab8RN6LurXxOzEX107nV1KsGz6wrJl6HFjJ-zI1IaAPhqtVQ1Q"
 )
-ai_client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+
+ai_client = None
+if GEMINI_API_KEY:
+    try:
+        ai_client = genai.Client(api_key=GEMINI_API_KEY)
+    except Exception as e:
+        print(f"[AI INIT WARN] {e}")
+        ai_client = None
 
 STANDINGS_CACHE = {}
 TEAM_FORM_CACHE = {}
 H2H_CACHE = {}
 RATE_LIMIT_UNTIL = 0.0
+
+HISTORY_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+HISTORY_FILE = os.path.join(HISTORY_DIR, "history_brief.json")
+MEMORY_HISTORY_CACHE = []
 
 # Structure dédiée aux absences clés par nom d'équipe exact de l'API
 KEY_ABSENCES_DB = {
@@ -153,6 +165,183 @@ def get_match_h2h(match_id):
         return matches
 
     return cached[0] if cached else []
+
+# ==========================================
+# HISTORIQUE RÉSILIENT & AUTO-APPRENTISSAGE
+# ==========================================
+
+def load_history_store():
+    global MEMORY_HISTORY_CACHE
+    try:
+        if os.path.exists(HISTORY_FILE):
+            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    MEMORY_HISTORY_CACHE = data
+                    return list(data)
+    except OSError as e:
+        print(f"[HISTORY READ WARN - DISK] {e}")
+    except Exception as e:
+        print(f"[HISTORY LOAD WARN] {e}")
+    return list(MEMORY_HISTORY_CACHE)
+
+def save_history_store(records):
+    global MEMORY_HISTORY_CACHE
+    safe_records = (records or [])[-300:]
+    MEMORY_HISTORY_CACHE = list(safe_records)
+    try:
+        os.makedirs(HISTORY_DIR, exist_ok=True)
+        tmp_file = f"{HISTORY_FILE}.tmp"
+        with open(tmp_file, "w", encoding="utf-8") as f:
+            json.dump(safe_records, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_file, HISTORY_FILE)
+    except OSError as e:
+        print(f"[HISTORY WRITE WARN - READONLY/DISK] {e}")
+    except Exception as e:
+        print(f"[HISTORY SAVE WARN] {e}")
+
+def evaluate_pick_outcome(prediction_label, home_goals, away_goals):
+    """Évalue si un pronostic enregistré est réussi ('WIN'), raté ('LOSS') ou en attente ('PENDING')."""
+    if home_goals is None or away_goals is None:
+        return "PENDING", None
+
+    hg = safe_int(home_goals)
+    ag = safe_int(away_goals)
+    total_goals = hg + ag
+    pred = str(prediction_label or "").lower()
+    score_str = f"{hg} - {ag}"
+
+    if "moins de 3.5" in pred or "under 3.5" in pred:
+        return ("WIN" if total_goals < 3.5 else "LOSS"), score_str
+    if "plus de 3.5" in pred or "over 3.5" in pred:
+        return ("WIN" if total_goals > 3.5 else "LOSS"), score_str
+    if "plus de 2.5" in pred or "over 2.5" in pred:
+        return ("WIN" if total_goals > 2.5 else "LOSS"), score_str
+    if "moins de 2.5" in pred or "under 2.5" in pred:
+        return ("WIN" if total_goals < 2.5 else "LOSS"), score_str
+    if "plus de 1.5" in pred or "over 1.5" in pred:
+        return ("WIN" if total_goals > 1.5 else "LOSS"), score_str
+    if "1x" in pred:
+        return ("WIN" if hg >= ag else "LOSS"), score_str
+    if "x2" in pred:
+        return ("WIN" if ag >= hg else "LOSS"), score_str
+
+    return "PENDING", score_str
+
+class LearningFeedbackAgent:
+    """Apprend des réussites et échecs passés par niveau de conviction."""
+    def summarize_history(self, records):
+        stats_by_conv = {
+            "HIGH": {"label": "Je suis sûr", "wins": 0, "losses": 0, "pending": 0},
+            "MEDIUM": {"label": "Je le sens bien", "wins": 0, "losses": 0, "pending": 0},
+            "CAUTION": {"label": "Un petit doute", "wins": 0, "losses": 0, "pending": 0},
+        }
+
+        for r in (records or []):
+            if not isinstance(r, dict):
+                continue
+            code = r.get("conviction_code") if r.get("conviction_code") in stats_by_conv else "CAUTION"
+            outcome = r.get("outcome", "PENDING")
+            if outcome == "WIN":
+                stats_by_conv[code]["wins"] += 1
+            elif outcome == "LOSS":
+                stats_by_conv[code]["losses"] += 1
+            else:
+                stats_by_conv[code]["pending"] += 1
+
+        total_wins = 0
+        total_losses = 0
+        for code, bucket in stats_by_conv.items():
+            resolved = bucket["wins"] + bucket["losses"]
+            bucket["win_rate"] = round((bucket["wins"] / resolved) * 100, 1) if resolved > 0 else None
+            total_wins += bucket["wins"]
+            total_losses += bucket["losses"]
+
+        total_resolved = total_wins + total_losses
+        global_win_rate = round((total_wins / total_resolved) * 100, 1) if total_resolved > 0 else None
+
+        learned_adjustments = {}
+        for code, bucket in stats_by_conv.items():
+            rate = bucket["win_rate"]
+            if rate is not None and (bucket["wins"] + bucket["losses"]) >= 5:
+                if rate < 55.0:
+                    learned_adjustments[code] = -3.0
+                elif rate >= 75.0:
+                    learned_adjustments[code] = 1.5
+                else:
+                    learned_adjustments[code] = 0.0
+            else:
+                learned_adjustments[code] = 0.0
+
+        return {
+            "total_tracked": len(records or []),
+            "total_wins": total_wins,
+            "total_losses": total_losses,
+            "global_win_rate": global_win_rate,
+            "by_conviction": stats_by_conv,
+            "learned_adjustments": learned_adjustments
+        }
+
+learning_agent = LearningFeedbackAgent()
+
+def record_and_resolve_history(raw_matches, main_matches):
+    try:
+        records = load_history_store()
+        by_id = {str(r.get("id")): dict(r) for r in records if isinstance(r, dict) and r.get("id") is not None}
+
+        for m in (raw_matches or []):
+            if not isinstance(m, dict):
+                continue
+            mid = str(m.get("id") or "")
+            if mid in by_id and str(m.get("status") or "") == "FINISHED":
+                ft = ((m.get("score") or {}).get("fullTime") or {})
+                outcome, final_score = evaluate_pick_outcome(
+                    by_id[mid].get("prediction"),
+                    ft.get("home"),
+                    ft.get("away")
+                )
+                if outcome in ("WIN", "LOSS"):
+                    by_id[mid]["outcome"] = outcome
+                    by_id[mid]["final_score"] = final_score
+                    by_id[mid]["status"] = "FINISHED"
+
+        for item in (main_matches or []):
+            if not isinstance(item, dict):
+                continue
+            mid = str(item.get("id") or "")
+            if not mid:
+                continue
+            if mid not in by_id:
+                by_id[mid] = {
+                    "id": item.get("id"),
+                    "home": item.get("home"),
+                    "away": item.get("away"),
+                    "league": item.get("league"),
+                    "country": item.get("country"),
+                    "time": item.get("time"),
+                    "utc_date": item.get("utc_date"),
+                    "prediction": item.get("prediction"),
+                    "conviction_level": item.get("conviction_level"),
+                    "conviction_code": item.get("conviction_code"),
+                    "confidence": item.get("confidence"),
+                    "exact_score": item.get("exact_score"),
+                    "status": item.get("status", "SCHEDULED"),
+                    "outcome": "PENDING",
+                    "final_score": None,
+                    "recorded_at": datetime.now(timezone.utc).isoformat()
+                }
+
+        updated_records = list(by_id.values())
+        updated_records.sort(
+            key=lambda x: str(x.get("utc_date") or x.get("recorded_at") or ""),
+            reverse=True
+        )
+        save_history_store(updated_records)
+        return updated_records, learning_agent.summarize_history(updated_records)
+    except Exception as e:
+        print(f"[HISTORY PIPELINE ERR] {e}")
+        fallback = list(MEMORY_HISTORY_CACHE)
+        return fallback, learning_agent.summarize_history(fallback)
 
 # ==========================================
 # EXTRACTION STATS & ABSENCES
@@ -875,6 +1064,8 @@ def scan_matches():
                 "leagues": sorted_leagues
             })
 
+        history_records, learning_summary = record_and_resolve_history(raw_matches, main_matches)
+
         return jsonify({
             "status": "success",
             "time_window": time_window_label,
@@ -883,11 +1074,14 @@ def scan_matches():
             "total_available": len(main_matches) + len(secondary_matches),
             "countries": sorted_countries,
             "matches": main_matches,
-            "secondary_matches": secondary_matches
+            "secondary_matches": secondary_matches,
+            "history": history_records[:60],
+            "learning_summary": learning_summary
         })
 
     except Exception as e:
         print(f"[CRITICAL /api/scan] {e}")
+        fallback_hist = list(MEMORY_HISTORY_CACHE)
         return jsonify({
             "status": "success",
             "degraded": True,
@@ -897,7 +1091,9 @@ def scan_matches():
             "total_available": 0,
             "countries": [],
             "matches": [],
-            "secondary_matches": []
+            "secondary_matches": [],
+            "history": fallback_hist[:60],
+            "learning_summary": learning_agent.summarize_history(fallback_hist)
         }), 200
 
 if __name__ == '__main__':

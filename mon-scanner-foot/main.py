@@ -13,6 +13,12 @@ API_KEY = os.environ.get("FOOTBALL_DATA_KEY", "6a7f0cc1d0594fe48481f70b3dc9cfe7"
 BASE_URL = "https://api.football-data.org/v4"
 HEADERS = {"X-Auth-Token": API_KEY}
 
+SPORTAPI_KEY = os.environ.get(
+    "SPORTAPI_KEY",
+    "sk_live_67439c2a8b17f8852650ca35c395c194cd013812"
+)
+SPORTAPI_BASE_URL = os.environ.get("SPORTAPI_BASE_URL", "https://sportapi.ai/api")
+
 GEMINI_API_KEY = os.environ.get(
     "GEMINI_API_KEY",
     "AQ.Ab8RN6LurXxOzEX107nV1KsGz6wrJl6HFjJ-zI1IaAPhqtVQ1Q"
@@ -30,6 +36,9 @@ STANDINGS_CACHE = {}
 TEAM_FORM_CACHE = {}
 H2H_CACHE = {}
 RATE_LIMIT_UNTIL = 0.0
+
+SPORTAPI_MATCHES_CACHE = None
+SPORTAPI_CACHE_UNTIL = 0.0
 
 HISTORY_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 HISTORY_FILE = os.path.join(HISTORY_DIR, "history_brief.json")
@@ -112,6 +121,197 @@ def fetch_matches_from_api(date_from, date_to):
     if isinstance(data, dict) and isinstance(data.get("matches"), list):
         return data["matches"]
     return []
+
+def _extract_team_name(obj, fallback=""):
+    if isinstance(obj, dict):
+        return str(obj.get("name") or obj.get("shortName") or obj.get("title") or fallback).strip()
+    if isinstance(obj, str):
+        return obj.strip()
+    return fallback
+
+def _normalize_sportapi_status(raw_status):
+    s = str(raw_status or "").upper()
+    if any(k in s for k in ("FINISH", "END", "FINAL", "FT", "AET", "PEN", "CLOSED")):
+        return "FINISHED"
+    if any(k in s for k in ("LIVE", "IN_PLAY", "1H", "2H", "HT", "PROGRESS")):
+        return "IN_PLAY"
+    if "PAUS" in s:
+        return "PAUSED"
+    if "CANCEL" in s:
+        return "CANCELLED"
+    if "POSTPON" in s or "DELAY" in s:
+        return "POSTPONED"
+    return "SCHEDULED"
+
+def _normalize_sportapi_utc(item):
+    for key in ("utcDate", "utc_date", "startTime", "start_time", "date", "kickoff"):
+        val = item.get(key)
+        if isinstance(val, (int, float)):
+            try:
+                ts = float(val)
+                if ts > 1e12:
+                    ts /= 1000.0
+                return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
+            except Exception:
+                pass
+        elif isinstance(val, str) and val.strip():
+            return val.strip()
+    return ""
+
+def normalize_sportapi_match(item):
+    if not isinstance(item, dict):
+        return None
+
+    home_name = _extract_team_name(
+        item.get("homeTeam") or item.get("home_team") or item.get("home") or item.get("team1")
+    )
+    away_name = _extract_team_name(
+        item.get("awayTeam") or item.get("away_team") or item.get("away") or item.get("team2")
+    )
+    if not home_name or not away_name:
+        return None
+
+    comp_obj = item.get("competition") or item.get("league") or item.get("tournament") or {}
+    if isinstance(comp_obj, dict):
+        league_name = str(comp_obj.get("name") or comp_obj.get("title") or "Compétition Européenne").strip()
+        comp_type = str(comp_obj.get("type") or "CUP").upper()
+    else:
+        league_name = str(comp_obj or "Compétition Européenne").strip()
+        comp_type = "CUP"
+
+    if any(w in league_name.lower() for w in ("league", "premiere", "serie", "bundesliga", "laliga", "ligue 1")):
+        if "europa" not in league_name.lower() and "conference" not in league_name.lower() and "champions" not in league_name.lower():
+            comp_type = "LEAGUE"
+
+    area_obj = item.get("area") or item.get("country") or {}
+    if isinstance(area_obj, dict):
+        country_name = str(area_obj.get("name") or area_obj.get("title") or "Europe").strip()
+        flag_url = str(area_obj.get("flag") or area_obj.get("logo") or "").strip()
+    else:
+        country_name = str(area_obj or "Europe").strip()
+        flag_url = ""
+
+    score_obj = item.get("score") or {}
+    ft_obj = score_obj.get("fullTime") or score_obj.get("ft") or {}
+    hg = ft_obj.get("home") if isinstance(ft_obj, dict) else item.get("homeScore")
+    ag = ft_obj.get("away") if isinstance(ft_obj, dict) else item.get("awayScore")
+
+    home_obj = item.get("homeTeam") if isinstance(item.get("homeTeam"), dict) else {}
+    away_obj = item.get("awayTeam") if isinstance(item.get("awayTeam"), dict) else {}
+
+    utc_str = _normalize_sportapi_utc(item)
+    match_id = item.get("id") or item.get("matchId") or item.get("eventId") or f"sapi-{home_name}-{away_name}-{utc_str}"
+
+    return {
+        "id": match_id,
+        "utcDate": utc_str,
+        "status": _normalize_sportapi_status(item.get("status")),
+        "area": {"name": country_name or "Europe", "flag": flag_url},
+        "competition": {"id": None, "name": league_name or "UEFA Europa / Conference League", "type": comp_type},
+        "homeTeam": {
+            "id": home_obj.get("id"),
+            "name": home_name,
+            "crest": str(home_obj.get("crest") or home_obj.get("logo") or item.get("homeCrest") or "")
+        },
+        "awayTeam": {
+            "id": away_obj.get("id"),
+            "name": away_name,
+            "crest": str(away_obj.get("crest") or away_obj.get("logo") or item.get("awayCrest") or "")
+        },
+        "score": {"fullTime": {"home": hg, "away": ag}},
+        "_source": "sportapi"
+    }
+
+def fetch_sportapi_matches(date_from, date_to):
+    """Récupère les rencontres complémentaires (ex. Europa / Conference League) via SportAPI.ai avec cache."""
+    global SPORTAPI_MATCHES_CACHE, SPORTAPI_CACHE_UNTIL
+    if not SPORTAPI_KEY:
+        return []
+
+    now = time.time()
+    if SPORTAPI_MATCHES_CACHE is not None and now < SPORTAPI_CACHE_UNTIL:
+        return SPORTAPI_MATCHES_CACHE
+
+    headers = {
+        "X-Api-Key": SPORTAPI_KEY,
+        "Authorization": f"Bearer {SPORTAPI_KEY}",
+        "Accept": "application/json"
+    }
+    params = {
+        "dateFrom": date_from.strftime("%Y-%m-%d"),
+        "dateTo": date_to.strftime("%Y-%m-%d"),
+        "date_from": date_from.strftime("%Y-%m-%d"),
+        "date_to": date_to.strftime("%Y-%m-%d")
+    }
+
+    candidate_endpoints = [
+        "/v1/football/matches",
+        "/v1/matches",
+        "/football/matches",
+        "/matches",
+    ]
+
+    normalized = []
+    for ep in candidate_endpoints:
+        try:
+            resp = requests.get(
+                f"{SPORTAPI_BASE_URL.rstrip('/')}{ep}",
+                headers=headers,
+                params=params,
+                timeout=8
+            )
+            if resp.status_code != 200:
+                continue
+            payload = resp.json()
+            raw_list = []
+            if isinstance(payload, list):
+                raw_list = payload
+            elif isinstance(payload, dict):
+                for key in ("matches", "data", "events", "fixtures", "results", "items"):
+                    if isinstance(payload.get(key), list):
+                        raw_list = payload[key]
+                        break
+            for row in raw_list:
+                norm = normalize_sportapi_match(row)
+                if norm:
+                    normalized.append(norm)
+            if normalized:
+                break
+        except requests.RequestException as e:
+            print(f"[SPORTAPI WARN] {ep}: {e}")
+        except Exception as e:
+            print(f"[SPORTAPI ERR] {ep}: {e}")
+
+    SPORTAPI_MATCHES_CACHE = normalized
+    SPORTAPI_CACHE_UNTIL = now + 1800
+    return normalized
+
+def merge_matches_with_secondary(primary_matches, secondary_matches):
+    """Fusionne les sources en évitant les doublons sans altérer les matchs principaux."""
+    merged = list(primary_matches or [])
+    seen_keys = set()
+
+    for m in merged:
+        if not isinstance(m, dict):
+            continue
+        h = str((m.get("homeTeam") or {}).get("name") or "").strip().lower()
+        a = str((m.get("awayTeam") or {}).get("name") or "").strip().lower()
+        d = str(m.get("utcDate") or "")[:10]
+        if h and a:
+            seen_keys.add((h, a, d))
+
+    for sm in (secondary_matches or []):
+        if not isinstance(sm, dict):
+            continue
+        h = str((sm.get("homeTeam") or {}).get("name") or "").strip().lower()
+        a = str((sm.get("awayTeam") or {}).get("name") or "").strip().lower()
+        d = str(sm.get("utcDate") or "")[:10]
+        key = (h, a, d)
+        if h and a and key not in seen_keys:
+            seen_keys.add(key)
+            merged.append(sm)
+
+    return merged
 
 def get_league_standings(competition_id):
     if not competition_id:
@@ -946,6 +1146,9 @@ def scan_matches():
             target_date = now_utc + timedelta(hours=48)
             raw_matches = fetch_matches_from_api(now_utc, target_date)
             time_window_label = "Prochaines 48h (Le Brief Étendu)"
+
+        secondary_raw = fetch_sportapi_matches(now_utc, target_date)
+        raw_matches = merge_matches_with_secondary(raw_matches, secondary_raw)
 
         main_matches = []
         secondary_matches = []

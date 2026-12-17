@@ -222,8 +222,11 @@ def normalize_sportapi_match(item):
         "_source": "sportapi"
     }
 
+def normalize_sportapi_match(item):
+    ...
+
 def fetch_sportapi_matches(date_from, date_to):
-    """Récupère les rencontres complémentaires (ex. Europa / Conference League) via SportAPI.ai avec cache."""
+    """Récupère les rencontres via SportAPI.ai (/fixtures/date/YYYY-MM-DD) avec cache."""
     global SPORTAPI_MATCHES_CACHE, SPORTAPI_CACHE_UNTIL
     if not SPORTAPI_KEY:
         return []
@@ -234,58 +237,55 @@ def fetch_sportapi_matches(date_from, date_to):
 
     headers = {
         "X-Api-Key": SPORTAPI_KEY,
-        "Authorization": f"Bearer {SPORTAPI_KEY}",
         "Accept": "application/json"
     }
-    params = {
-        "dateFrom": date_from.strftime("%Y-%m-%d"),
-        "dateTo": date_to.strftime("%Y-%m-%d"),
-        "date_from": date_from.strftime("%Y-%m-%d"),
-        "date_to": date_to.strftime("%Y-%m-%d")
-    }
-
-    candidate_endpoints = [
-        "/v1/football/matches",
-        "/v1/matches",
-        "/football/matches",
-        "/matches",
-    ]
 
     normalized = []
-    for ep in candidate_endpoints:
+    start_day = date_from.date()
+    end_day = date_to.date()
+    day_cursor = start_day
+    days_checked = 0
+
+    while day_cursor <= end_day and days_checked < 5:
+        date_str = day_cursor.strftime("%Y-%m-%d")
+        ep = f"/fixtures/date/{date_str}"
         try:
             resp = requests.get(
                 f"{SPORTAPI_BASE_URL.rstrip('/')}{ep}",
                 headers=headers,
-                params=params,
                 timeout=8
             )
-            if resp.status_code != 200:
-                continue
-            payload = resp.json()
-            raw_list = []
-            if isinstance(payload, list):
-                raw_list = payload
-            elif isinstance(payload, dict):
-                for key in ("matches", "data", "events", "fixtures", "results", "items"):
-                    if isinstance(payload.get(key), list):
-                        raw_list = payload[key]
-                        break
-            for row in raw_list:
-                norm = normalize_sportapi_match(row)
-                if norm:
-                    normalized.append(norm)
-            if normalized:
-                break
+            if resp.status_code == 200:
+                payload = resp.json()
+                raw_list = []
+                if isinstance(payload, list):
+                    raw_list = payload
+                elif isinstance(payload, dict):
+                    for key in ("fixtures", "matches", "data", "events", "results", "items"):
+                        if isinstance(payload.get(key), list):
+                            raw_list = payload[key]
+                            break
+                for row in raw_list:
+                    norm = normalize_sportapi_match(row)
+                    if norm:
+                        normalized.append(norm)
+            else:
+                print(f"[SPORTAPI STATUS] {ep} -> HTTP {resp.status_code}")
         except requests.RequestException as e:
             print(f"[SPORTAPI WARN] {ep}: {e}")
         except Exception as e:
             print(f"[SPORTAPI ERR] {ep}: {e}")
 
+        day_cursor += timedelta(days=1)
+        days_checked += 1
+
+    print(f"[SPORTAPI] {len(normalized)} match(es) récupéré(s) entre {start_day} et {end_day}")
     SPORTAPI_MATCHES_CACHE = normalized
     SPORTAPI_CACHE_UNTIL = now + 1800
     return normalized
 
+def merge_matches_with_secondary(primary_matches, secondary_matches):
+    ...
 def merge_matches_with_secondary(primary_matches, secondary_matches):
     """Fusionne les sources en évitant les doublons sans altérer les matchs principaux."""
     merged = list(primary_matches or [])

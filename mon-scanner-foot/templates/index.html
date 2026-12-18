@@ -550,6 +550,115 @@
       .hero { grid-template-columns: 1fr; }
       .kpi-band { grid-template-columns: repeat(2, 1fr); }
     }
+
+    /* ==========================================
+       ANIMATIONS (PURE CSS, ZERO BACKEND IMPACT)
+       ========================================== */
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes pulseRadar {
+      0% {
+        box-shadow: 0 0 0 0 rgba(255, 77, 28, 0.5);
+      }
+      70% {
+        box-shadow: 0 0 0 7px rgba(255, 77, 28, 0);
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(255, 77, 28, 0);
+      }
+    }
+
+    @keyframes aiReveal {
+      from {
+        opacity: 0;
+        transform: translateY(-6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Live pulsing radar dot */
+    .eyebrow .dot {
+      animation: pulseRadar 2s infinite ease;
+    }
+
+    /* Smooth entrance for Hero & KPI band */
+    .hero {
+      animation: fadeSlideUp 0.5s ease both;
+    }
+
+    .kpi-band {
+      animation: fadeSlideUp 0.6s ease 0.08s both;
+    }
+
+    /* Staggered card entrance after scan */
+    .match-card,
+    .sec-card {
+      animation: fadeSlideUp 0.45s ease both;
+      transition: transform 0.25s ease,
+                  box-shadow 0.25s ease,
+                  border-color 0.25s ease;
+    }
+
+    .matches-grid .match-card:nth-child(2) { animation-delay: 0.05s; }
+    .matches-grid .match-card:nth-child(3) { animation-delay: 0.1s; }
+    .matches-grid .match-card:nth-child(4) { animation-delay: 0.15s; }
+    .matches-grid .match-card:nth-child(5) { animation-delay: 0.2s; }
+    .matches-grid .match-card:nth-child(6) { animation-delay: 0.25s; }
+
+    /* Tactile hover lift */
+    .match-card:hover,
+    .sec-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+      box-shadow: 0 18px 36px rgba(15, 15, 17, 0.08);
+    }
+
+    body.dark-mode .match-card:hover,
+    body.dark-mode .sec-card:hover {
+      box-shadow: 0 18px 38px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Button tactile press */
+    .btn-pill,
+    .btn-ai,
+    .tab-btn,
+    .filter-chip {
+      transition: all 0.2s ease;
+    }
+
+    .btn-pill:active,
+    .btn-ai:active,
+    .tab-btn:active,
+    .filter-chip:active {
+      transform: scale(0.96);
+    }
+
+    /* Smooth AI box reveal */
+    .ai-box[style*="display: block"] {
+      animation: aiReveal 0.3s ease both;
+    }
+
+    /* Respect accessibility preferences */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body>

@@ -13,10 +13,7 @@ API_KEY = os.environ.get("FOOTBALL_DATA_KEY", "6a7f0cc1d0594fe48481f70b3dc9cfe7"
 BASE_URL = "https://api.football-data.org/v4"
 HEADERS = {"X-Auth-Token": API_KEY}
 
-SPORTAPI_KEY = os.environ.get(
-    "SPORTAPI_KEY",
-    "sk_live_67439c2a8b17f8852650ca35c395c194cd013812"
-)
+SPORTAPI_KEY = os.environ.get("SPORTAPI_KEY", "sk_live_67439c2a8b17f8852650ca35c395c194cd013812")
 SPORTAPI_BASE_URL = os.environ.get("SPORTAPI_BASE_URL", "https://sportapi.ai/api")
 
 GEMINI_API_KEY = os.environ.get(

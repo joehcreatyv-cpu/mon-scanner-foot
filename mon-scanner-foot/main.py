@@ -9,16 +9,12 @@ from google import genai
 
 app = Flask(__name__)
 
-SPORTAPI_KEY = os.environ.get(
-    "SPORTAPI_KEY",
-    "sk_live_67439c2a8b17f8852650ca35c395c194cd013812"
-)
+API_KEY = os.environ.get("FOOTBALL_DATA_KEY", "6a7f0cc1d0594fe48481f70b3dc9cfe7")
+BASE_URL = "https://api.football-data.org/v4"
+HEADERS = {"X-Auth-Token": API_KEY}
+
+SPORTAPI_KEY = os.environ.get("SPORTAPI_KEY", "sk_live_67439c2a8b17f8852650ca35c395c194cd013812")
 SPORTAPI_BASE_URL = os.environ.get("SPORTAPI_BASE_URL", "https://sportapi.ai/api")
-HEADERS = {
-    "X-Api-Key": SPORTAPI_KEY,
-    "Authorization": f"Bearer {SPORTAPI_KEY}",
-    "Accept": "application/json"
-}
 
 GEMINI_API_KEY = os.environ.get(
     "GEMINI_API_KEY",
@@ -55,7 +51,7 @@ KEY_ABSENCES_DB = {
 }
 
 # ==========================================
-# COUCHE RÉSEAU & CACHE RÉSISTANTE (SPORTAPI.AI)
+# COUCHE RÉSEAU & CACHE RÉSISTANTE
 # ==========================================
 
 def safe_int(val, default=0):
@@ -74,6 +70,54 @@ def safe_float(val, default=0.0):
         return default if (math.isnan(res) or math.isinf(res)) else res
     except (ValueError, TypeError):
         return default
+
+def api_get(endpoint, params=None, timeout=8, retries=2):
+    global RATE_LIMIT_UNTIL
+    if not API_KEY:
+        return None
+
+    now = time.time()
+    if now < RATE_LIMIT_UNTIL:
+        return None
+
+    for attempt in range(retries + 1):
+        try:
+            req = requests.get(
+                f"{BASE_URL}{endpoint}",
+                headers=HEADERS,
+                params=params,
+                timeout=timeout
+            )
+            if req.status_code == 200:
+                try:
+                    return req.json()
+                except ValueError:
+                    return None
+            if req.status_code == 429:
+                retry_after = safe_int(req.headers.get("Retry-After"), 25)
+                RATE_LIMIT_UNTIL = time.time() + max(10, min(120, retry_after))
+                return None
+            if req.status_code in (401, 403, 404):
+                return None
+        except requests.RequestException as e:
+            print(f"[API WARN] {endpoint} (tentative {attempt + 1}): {e}")
+            if attempt < retries:
+                time.sleep(0.4 * (attempt + 1))
+        except Exception as e:
+            print(f"[API ERR] {endpoint}: {e}")
+            return None
+
+    return None
+
+def fetch_matches_from_api(date_from, date_to):
+    params = {
+        "dateFrom": date_from.strftime("%Y-%m-%d"),
+        "dateTo": date_to.strftime("%Y-%m-%d")
+    }
+    data = api_get("/matches", params=params, timeout=10, retries=2)
+    if isinstance(data, dict) and isinstance(data.get("matches"), list):
+        return data["matches"]
+    return []
 
 def _extract_team_name(obj, fallback=""):
     if isinstance(obj, dict):
@@ -127,11 +171,9 @@ def normalize_sportapi_match(item):
     comp_obj = item.get("competition") or item.get("league") or item.get("tournament") or {}
     if isinstance(comp_obj, dict):
         league_name = str(comp_obj.get("name") or comp_obj.get("title") or "Compétition Européenne").strip()
-        comp_id = comp_obj.get("id")
         comp_type = str(comp_obj.get("type") or "CUP").upper()
     else:
         league_name = str(comp_obj or "Compétition Européenne").strip()
-        comp_id = None
         comp_type = "CUP"
 
     if any(w in league_name.lower() for w in ("league", "premiere", "serie", "bundesliga", "laliga", "ligue 1")):
@@ -162,7 +204,7 @@ def normalize_sportapi_match(item):
         "utcDate": utc_str,
         "status": _normalize_sportapi_status(item.get("status")),
         "area": {"name": country_name or "Europe", "flag": flag_url},
-        "competition": {"id": comp_id, "name": league_name or "UEFA Europa / Conference League", "type": comp_type},
+        "competition": {"id": None, "name": league_name or "UEFA Europa / Conference League", "type": comp_type},
         "homeTeam": {
             "id": home_obj.get("id"),
             "name": home_name,
@@ -177,46 +219,8 @@ def normalize_sportapi_match(item):
         "_source": "sportapi"
     }
 
-def api_get(endpoint, params=None, timeout=8, retries=2):
-    global RATE_LIMIT_UNTIL
-    if not SPORTAPI_KEY:
-        return None
-
-    now = time.time()
-    if now < RATE_LIMIT_UNTIL:
-        return None
-
-    for attempt in range(retries + 1):
-        try:
-            req = requests.get(
-                f"{SPORTAPI_BASE_URL.rstrip('/')}{endpoint}",
-                headers=HEADERS,
-                params=params,
-                timeout=timeout
-            )
-            if req.status_code == 200:
-                try:
-                    return req.json()
-                except ValueError:
-                    return None
-            if req.status_code == 429:
-                retry_after = safe_int(req.headers.get("Retry-After"), 25)
-                RATE_LIMIT_UNTIL = time.time() + max(10, min(120, retry_after))
-                return None
-            if req.status_code in (401, 403, 404):
-                return None
-        except requests.RequestException as e:
-            print(f"[SPORTAPI WARN] {endpoint} (tentative {attempt + 1}): {e}")
-            if attempt < retries:
-                time.sleep(0.4 * (attempt + 1))
-        except Exception as e:
-            print(f"[SPORTAPI ERR] {endpoint}: {e}")
-            return None
-
-    return None
-
-def fetch_matches_from_api(date_from, date_to):
-    """Source primaire : récupère les rencontres via SportAPI.ai (/fixtures/date/YYYY-MM-DD) avec cache."""
+def fetch_sportapi_matches(date_from, date_to):
+    """Récupère les rencontres complémentaires (ex. Europa / Conference League) via SportAPI.ai avec cache."""
     global SPORTAPI_MATCHES_CACHE, SPORTAPI_CACHE_UNTIL
     if not SPORTAPI_KEY:
         return []
@@ -225,39 +229,86 @@ def fetch_matches_from_api(date_from, date_to):
     if SPORTAPI_MATCHES_CACHE is not None and now < SPORTAPI_CACHE_UNTIL:
         return SPORTAPI_MATCHES_CACHE
 
+    headers = {
+        "X-Api-Key": SPORTAPI_KEY,
+        "Authorization": f"Bearer {SPORTAPI_KEY}",
+        "Accept": "application/json"
+    }
+    params = {
+        "dateFrom": date_from.strftime("%Y-%m-%d"),
+        "dateTo": date_to.strftime("%Y-%m-%d"),
+        "date_from": date_from.strftime("%Y-%m-%d"),
+        "date_to": date_to.strftime("%Y-%m-%d")
+    }
+
+    candidate_endpoints = [
+        "/v1/football/matches",
+        "/v1/matches",
+        "/football/matches",
+        "/matches",
+    ]
+
     normalized = []
-    start_day = date_from.date()
-    end_day = date_to.date()
-    day_cursor = start_day
-    days_checked = 0
-
-    while day_cursor <= end_day and days_checked < 5:
-        date_str = day_cursor.strftime("%Y-%m-%d")
-        ep = f"/fixtures/date/{date_str}"
-        payload = api_get(ep, timeout=8, retries=1)
-        if isinstance(payload, list):
-            raw_list = payload
-        elif isinstance(payload, dict):
+    for ep in candidate_endpoints:
+        try:
+            resp = requests.get(
+                f"{SPORTAPI_BASE_URL.rstrip('/')}{ep}",
+                headers=headers,
+                params=params,
+                timeout=8
+            )
+            if resp.status_code != 200:
+                continue
+            payload = resp.json()
             raw_list = []
-            for key in ("fixtures", "matches", "data", "events", "results", "items"):
-                if isinstance(payload.get(key), list):
-                    raw_list = payload[key]
-                    break
-        else:
-            raw_list = []
+            if isinstance(payload, list):
+                raw_list = payload
+            elif isinstance(payload, dict):
+                for key in ("matches", "data", "events", "fixtures", "results", "items"):
+                    if isinstance(payload.get(key), list):
+                        raw_list = payload[key]
+                        break
+            for row in raw_list:
+                norm = normalize_sportapi_match(row)
+                if norm:
+                    normalized.append(norm)
+            if normalized:
+                break
+        except requests.RequestException as e:
+            print(f"[SPORTAPI WARN] {ep}: {e}")
+        except Exception as e:
+            print(f"[SPORTAPI ERR] {ep}: {e}")
 
-        for row in raw_list:
-            norm = normalize_sportapi_match(row)
-            if norm:
-                normalized.append(norm)
-
-        day_cursor += timedelta(days=1)
-        days_checked += 1
-
-    print(f"[SPORTAPI PRIMARY] {len(normalized)} match(es) récupéré(s) entre {start_day} et {end_day}")
     SPORTAPI_MATCHES_CACHE = normalized
     SPORTAPI_CACHE_UNTIL = now + 1800
     return normalized
+
+def merge_matches_with_secondary(primary_matches, secondary_matches):
+    """Fusionne les sources en évitant les doublons sans altérer les matchs principaux."""
+    merged = list(primary_matches or [])
+    seen_keys = set()
+
+    for m in merged:
+        if not isinstance(m, dict):
+            continue
+        h = str((m.get("homeTeam") or {}).get("name") or "").strip().lower()
+        a = str((m.get("awayTeam") or {}).get("name") or "").strip().lower()
+        d = str(m.get("utcDate") or "")[:10]
+        if h and a:
+            seen_keys.add((h, a, d))
+
+    for sm in (secondary_matches or []):
+        if not isinstance(sm, dict):
+            continue
+        h = str((sm.get("homeTeam") or {}).get("name") or "").strip().lower()
+        a = str((sm.get("awayTeam") or {}).get("name") or "").strip().lower()
+        d = str(sm.get("utcDate") or "")[:10]
+        key = (h, a, d)
+        if h and a and key not in seen_keys:
+            seen_keys.add(key)
+            merged.append(sm)
+
+    return merged
 
 def get_league_standings(competition_id):
     if not competition_id:
@@ -1092,6 +1143,9 @@ def scan_matches():
             target_date = now_utc + timedelta(hours=48)
             raw_matches = fetch_matches_from_api(now_utc, target_date)
             time_window_label = "Prochaines 48h (Le Brief Étendu)"
+
+        secondary_raw = fetch_sportapi_matches(now_utc, target_date)
+        raw_matches = merge_matches_with_secondary(raw_matches, secondary_raw)
 
         main_matches = []
         secondary_matches = []

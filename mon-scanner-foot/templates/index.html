@@ -251,6 +251,182 @@
       font-size: 0.84rem;
     }
 
+    /* ==========================================
+       CARROUSEL VIGNETTES (5 PAGES • 72H • 3+ COTES)
+       ========================================== */
+    .carousel-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 26px;
+      margin: 16px 0 32px;
+      box-shadow: var(--shadow);
+    }
+
+    .carousel-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .carousel-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .carousel-viewport {
+      overflow: hidden;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .carousel-track {
+      display: flex;
+      transition: transform 0.4s ease;
+    }
+
+    .carousel-slide {
+      min-width: 100%;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .flyer-canvas {
+      background: linear-gradient(140deg, #101014 0%, #1d1516 58%, #FF4D1C 165%);
+      color: #fff;
+      border-radius: var(--radius-md);
+      padding: 22px;
+      min-height: 250px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .flyer-media-slot {
+      margin: 12px 0;
+      border-radius: 14px;
+      border: 1px dashed rgba(255, 255, 255, 0.35);
+      background: rgba(0, 0, 0, 0.25);
+      min-height: 128px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .flyer-media-slot img,
+    .flyer-media-slot video {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .flyer-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .odd-pill {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.78rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+
+    .flyer-editor {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .flyer-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .flyer-field label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .flyer-input,
+    .flyer-select {
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.82rem;
+    }
+
+    .thumbs-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .thumb-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--ink);
+      font-family: inherit;
+      transition: all 0.2s ease;
+    }
+
+    .thumb-btn.active {
+      border-color: var(--accent);
+      background: var(--surface-soft);
+      box-shadow: 0 6px 18px rgba(255, 77, 28, 0.14);
+    }
+
+    .thumb-num {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+
+    .thumb-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .kpi-band {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -548,6 +724,8 @@
 
     @media (max-width: 900px) {
       .hero { grid-template-columns: 1fr; }
+      .carousel-slide { grid-template-columns: 1fr; }
+      .thumbs-strip { grid-template-columns: repeat(2, 1fr); }
       .kpi-band { grid-template-columns: repeat(2, 1fr); }
     }
 
@@ -589,21 +767,27 @@
       }
     }
 
-    /* Live pulsing radar dot */
+    @keyframes flyerPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
     .eyebrow .dot {
       animation: pulseRadar 2s infinite ease;
     }
 
-    /* Smooth entrance for Hero & KPI band */
     .hero {
       animation: fadeSlideUp 0.5s ease both;
+    }
+
+    .carousel-panel {
+      animation: fadeSlideUp 0.55s ease 0.05s both;
     }
 
     .kpi-band {
       animation: fadeSlideUp 0.6s ease 0.08s both;
     }
 
-    /* Staggered card entrance after scan */
     .match-card,
     .sec-card {
       animation: fadeSlideUp 0.45s ease both;
@@ -618,7 +802,6 @@
     .matches-grid .match-card:nth-child(5) { animation-delay: 0.2s; }
     .matches-grid .match-card:nth-child(6) { animation-delay: 0.25s; }
 
-    /* Tactile hover lift */
     .match-card:hover,
     .sec-card:hover {
       transform: translateY(-3px);
@@ -631,27 +814,30 @@
       box-shadow: 0 18px 38px rgba(0, 0, 0, 0.5);
     }
 
-    /* Button tactile press */
+    .flyer-anim-pulse .flyer-media-slot {
+      animation: flyerPulse 3s ease infinite;
+    }
+
     .btn-pill,
     .btn-ai,
     .tab-btn,
-    .filter-chip {
+    .filter-chip,
+    .thumb-btn {
       transition: all 0.2s ease;
     }
 
     .btn-pill:active,
     .btn-ai:active,
     .tab-btn:active,
-    .filter-chip:active {
+    .filter-chip:active,
+    .thumb-btn:active {
       transform: scale(0.96);
     }
 
-    /* Smooth AI box reveal */
     .ai-box[style*="display: block"] {
       animation: aiReveal 0.3s ease both;
     }
 
-    /* Respect accessibility preferences */
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -705,6 +891,27 @@
           <strong id="spotlight-pick" style="color:#FF8E70;">—</strong>
         </div>
       </div>
+    </section>
+
+    <!-- CARROUSEL VIGNETTES (5 PAGES • FLYERS / MÉDIAS 72H • 3+ COTES) -->
+    <section class="carousel-panel" aria-label="Carrousel 5 pages 72h 3+ cotes">
+      <div class="carousel-top">
+        <div>
+          <div class="eyebrow"><span class="dot"></span> FLYERS & MÉDIAS • FENÊTRE 72H • COTE 3.00+</div>
+          <h2>Carrousel <span>5 Pages</span> (Images, Animations & Vidéos)</h2>
+        </div>
+        <div class="carousel-controls">
+          <button class="btn-pill" type="button" onclick="prevCarouselPage()">← Préc.</button>
+          <span id="carousel-page-indicator" class="league-tag">Page 1 / 5</span>
+          <button class="btn-pill" type="button" onclick="nextCarouselPage()">Suiv. →</button>
+        </div>
+      </div>
+
+      <div class="carousel-viewport">
+        <div id="carousel-track" class="carousel-track"></div>
+      </div>
+
+      <div id="carousel-thumbs" class="thumbs-strip"></div>
     </section>
 
     <section class="kpi-band">
@@ -815,6 +1022,160 @@
     let learningSummary = null;
     let currentConviction = 'ALL';
     let currentView = 'BOTH';
+
+    /* ==========================================
+       CARROUSEL 5 PAGES (PERSISTANCE LOCALSTORAGE)
+       ========================================== */
+    const CAROUSEL_STORAGE_KEY = 'footscan_72h_carousel_v1';
+    let currentCarouselPage = 0;
+
+    const defaultCarouselPages = [
+      { title: 'Flyer 72h #1 — Ticket 3.40+', odd: '3.40', mediaType: 'animation', mediaUrl: '', caption: 'Sélection combinée 72h • Priorité Haute' },
+      { title: 'Flyer 72h #2 — Europa / Coupes', odd: '3.85', mediaType: 'image', mediaUrl: '', caption: 'Affiche européenne • Visuel promo' },
+      { title: 'Flyer 72h #3 — Buts & Value', odd: '3.15', mediaType: 'video', mediaUrl: '', caption: 'Clip / Reel d’avant-match' },
+      { title: 'Flyer 72h #4 — Double Chance', odd: '3.60', mediaType: 'animation', mediaUrl: '', caption: 'Sécurisation multi-agents' },
+      { title: 'Flyer 72h #5 — Pack VIP 72h', odd: '4.50', mediaType: 'image', mediaUrl: '', caption: 'Carte récapitulative week-end' }
+    ];
+
+    let carouselPages = loadCarouselPages();
+
+    function loadCarouselPages() {
+      try {
+        const raw = localStorage.getItem(CAROUSEL_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length === 5) return parsed;
+        }
+      } catch (e) {}
+      return defaultCarouselPages.map(p => ({ ...p }));
+    }
+
+    function saveCarouselPages() {
+      try {
+        localStorage.setItem(CAROUSEL_STORAGE_KEY, JSON.stringify(carouselPages));
+      } catch (e) {}
+    }
+
+    function escapeAttr(str) {
+      return String(str || '').replace(/"/g, '&quot;');
+    }
+
+    function renderMediaSlot(page) {
+      const url = (page.mediaUrl || '').trim();
+      if (page.mediaType === 'video' && url) {
+        return `<video src="${escapeAttr(url)}" controls muted playsinline></video>`;
+      }
+      if (page.mediaType === 'image' && url) {
+        return `<img src="${escapeAttr(url)}" alt="${escapeAttr(page.title)}" />`;
+      }
+      const badge = page.mediaType === 'video' ? '🎬 Slot Vidéo MP4 / URL' : (page.mediaType === 'image' ? '🖼️ Slot Image / Flyer' : '✨ Slot Animation Promo');
+      return `<div style="padding:14px;text-align:center;font-size:0.82rem;color:rgba(255,255,255,0.88);"><strong>${badge}</strong><br><span style="opacity:0.75;">${escapeAttr(page.caption || 'Ajoute une URL ou un fichier local')}</span></div>`;
+    }
+
+    function renderCarousel() {
+      const track = document.getElementById('carousel-track');
+      const thumbs = document.getElementById('carousel-thumbs');
+      const indicator = document.getElementById('carousel-page-indicator');
+      if (!track || !thumbs || !indicator) return;
+
+      track.style.transform = `translateX(-${currentCarouselPage * 100}%)`;
+      indicator.textContent = `Page ${currentCarouselPage + 1} / 5`;
+
+      track.innerHTML = carouselPages.map((page, idx) => {
+        const animClass = page.mediaType === 'animation' ? 'flyer-anim-pulse' : '';
+        return `
+          <div class="carousel-slide">
+            <div class="flyer-canvas ${animClass}">
+              <div class="flyer-meta">
+                <span class="visual-badge">72H • PAGE ${idx + 1}/5</span>
+                <span class="odd-pill">COTE ${escapeAttr(page.odd || '3.00')}+</span>
+              </div>
+
+              <div class="flyer-media-slot">
+                ${renderMediaSlot(page)}
+              </div>
+
+              <div class="flyer-meta">
+                <strong style="font-size:1.05rem;">${escapeAttr(page.title)}</strong>
+                <span>${escapeAttr(page.caption || '')}</span>
+              </div>
+            </div>
+
+            <div class="flyer-editor">
+              <div class="flyer-field">
+                <label>Titre / Flyer</label>
+                <input class="flyer-input" type="text" value="${escapeAttr(page.title)}" oninput="updateCarouselField(${idx}, 'title', this.value)" />
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="flyer-field">
+                  <label>Cote cible (3+)</label>
+                  <input class="flyer-input" type="text" value="${escapeAttr(page.odd)}" oninput="updateCarouselField(${idx}, 'odd', this.value)" />
+                </div>
+                <div class="flyer-field">
+                  <label>Format média</label>
+                  <select class="flyer-select" onchange="updateCarouselField(${idx}, 'mediaType', this.value)">
+                    <option value="animation" ${page.mediaType === 'animation' ? 'selected' : ''}>Animation</option>
+                    <option value="image" ${page.mediaType === 'image' ? 'selected' : ''}>Image / Flyer</option>
+                    <option value="video" ${page.mediaType === 'video' ? 'selected' : ''}>Vidéo</option>
+                  </select>
+                </div>
+              </div>
+              <div class="flyer-field">
+                <label>URL Image / Vidéo ou Fichier local</label>
+                <div style="display:flex;gap:8px;">
+                  <input class="flyer-input" style="flex:1;" type="text" placeholder="https://..." value="${escapeAttr(page.mediaUrl)}" oninput="updateCarouselField(${idx}, 'mediaUrl', this.value)" />
+                  <label class="btn-ai" style="display:inline-flex;align-items:center;cursor:pointer;">
+                    Importer
+                    <input type="file" accept="image/*,video/*" style="display:none;" onchange="handleCarouselFile(${idx}, this)" />
+                  </label>
+                </div>
+              </div>
+              <div class="flyer-field">
+                <label>Légende courte</label>
+                <input class="flyer-input" type="text" value="${escapeAttr(page.caption)}" oninput="updateCarouselField(${idx}, 'caption', this.value)" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      thumbs.innerHTML = carouselPages.map((page, idx) => `
+        <button class="thumb-btn ${idx === currentCarouselPage ? 'active' : ''}" type="button" onclick="goToCarouselPage(${idx})">
+          <div class="thumb-num">Page ${idx + 1} • ${escapeAttr(page.odd || '3+')}</div>
+          <div class="thumb-title">${escapeAttr(page.title || 'Flyer')}</div>
+        </button>
+      `).join('');
+    }
+
+    function updateCarouselField(idx, field, value) {
+      if (!carouselPages[idx]) return;
+      carouselPages[idx][field] = value;
+      saveCarouselPages();
+      if (field === 'mediaType' || field === 'title' || field === 'odd') {
+        renderCarousel();
+      }
+    }
+
+    function handleCarouselFile(idx, input) {
+      const file = input && input.files && input.files[0];
+      if (!file || !carouselPages[idx]) return;
+      carouselPages[idx].mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+      carouselPages[idx].mediaUrl = URL.createObjectURL(file);
+      renderCarousel();
+    }
+
+    function goToCarouselPage(idx) {
+      currentCarouselPage = ((idx % 5) + 5) % 5;
+      renderCarousel();
+    }
+
+    function nextCarouselPage() {
+      goToCarouselPage(currentCarouselPage + 1);
+    }
+
+    function prevCarouselPage() {
+      goToCarouselPage(currentCarouselPage - 1);
+    }
 
     function applyTheme(isDark) {
       document.body.classList.toggle('dark-mode', Boolean(isDark));
@@ -1172,7 +1533,10 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', runScan);
+    document.addEventListener('DOMContentLoaded', () => {
+      renderCarousel();
+      runScan();
+    });
   </script>
 </body>
 </html>

@@ -2,28 +2,16 @@ import os
 import json
 import math
 import time
-import base64
 import requests
 from datetime import datetime, timedelta, timezone
 from flask import Flask, render_template, jsonify, request
 from google import genai
-from google.genai import types
 
 app = Flask(__name__)
 
-# ==========================================
-# CONFIGURATION DES 2 APIs & MOTEUR IA
-# ==========================================
-
-API_KEY = os.environ.get("FOOTBALL_DATA_API_KEY", "")
-BASE_URL = os.environ.get("FOOTBALL_DATA_BASE_URL", "https://api.football-data.org/v4")
-HEADERS = {"X-Auth-Token": API_KEY} if API_KEY else {}
-
-SPORTAPI_KEY = os.environ.get(
-    "SPORTAPI_KEY",
-    "sk_live_67439c2a8b17f8852650ca35c395c194cd013812"
-)
-SPORTAPI_BASE_URL = os.environ.get("SPORTAPI_BASE_URL", "https://sportapi.ai/api")
+API_KEY = os.environ.get("FOOTBALL_DATA_KEY", "6a7f0cc1d0594fe48481f70b3dc9cfe7")
+BASE_URL = "https://api.football-data.org/v4"
+HEADERS = {"X-Auth-Token": API_KEY}
 
 GEMINI_API_KEY = os.environ.get(
     "GEMINI_API_KEY",
@@ -38,22 +26,10 @@ if GEMINI_API_KEY:
         print(f"[AI INIT WARN] {e}")
         ai_client = None
 
-IMAGE_MODELS = (
-    os.environ.get("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image"),
-    "gemini-nano-banana-2.1",
-    "gemini-3-pro-image",
-)
-
 STANDINGS_CACHE = {}
 TEAM_FORM_CACHE = {}
 H2H_CACHE = {}
 RATE_LIMIT_UNTIL = 0.0
-
-SPORTAPI_MATCHES_CACHE = None
-SPORTAPI_CACHE_UNTIL = 0.0
-
-CAROUSEL_3PLUS_CACHE = None
-CAROUSEL_3PLUS_CACHE_UNTIL = 0.0
 
 HISTORY_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 HISTORY_FILE = os.path.join(HISTORY_DIR, "history_brief.json")
@@ -69,7 +45,7 @@ KEY_ABSENCES_DB = {
 }
 
 # ==========================================
-# COUCHE RÉSEAU & CACHE RÉSISTANTE (2 APIs)
+# COUCHE RÉSEAU & CACHE RÉSISTANTE
 # ==========================================
 
 def safe_int(val, default=0):
@@ -89,104 +65,6 @@ def safe_float(val, default=0.0):
     except (ValueError, TypeError):
         return default
 
-def _extract_team_name(obj, fallback=""):
-    if isinstance(obj, dict):
-        return str(obj.get("name") or obj.get("shortName") or obj.get("title") or fallback).strip()
-    if isinstance(obj, str):
-        return obj.strip()
-    return fallback
-
-def _normalize_sportapi_status(raw_status):
-    s = str(raw_status or "").upper()
-    if any(k in s for k in ("FINISH", "END", "FINAL", "FT", "AET", "PEN", "CLOSED")):
-        return "FINISHED"
-    if any(k in s for k in ("LIVE", "IN_PLAY", "1H", "2H", "HT", "PROGRESS")):
-        return "IN_PLAY"
-    if "PAUS" in s:
-        return "PAUSED"
-    if "CANCEL" in s:
-        return "CANCELLED"
-    if "POSTPON" in s or "DELAY" in s:
-        return "POSTPONED"
-    return "SCHEDULED"
-
-def _normalize_sportapi_utc(item):
-    for key in ("utcDate", "utc_date", "startTime", "start_time", "date", "kickoff"):
-        val = item.get(key)
-        if isinstance(val, (int, float)):
-            try:
-                ts = float(val)
-                if ts > 1e12:
-                    ts /= 1000.0
-                return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
-            except Exception:
-                pass
-        elif isinstance(val, str) and val.strip():
-            return val.strip()
-    return ""
-
-def normalize_sportapi_match(item):
-    if not isinstance(item, dict):
-        return None
-
-    home_name = _extract_team_name(
-        item.get("homeTeam") or item.get("home_team") or item.get("home") or item.get("team1")
-    )
-    away_name = _extract_team_name(
-        item.get("awayTeam") or item.get("away_team") or item.get("away") or item.get("team2")
-    )
-    if not home_name or not away_name:
-        return None
-
-    comp_obj = item.get("competition") or item.get("league") or item.get("tournament") or {}
-    if isinstance(comp_obj, dict):
-        league_name = str(comp_obj.get("name") or comp_obj.get("title") or "Compétition Européenne").strip()
-        comp_id = comp_obj.get("id")
-        comp_type = str(comp_obj.get("type") or "CUP").upper()
-    else:
-        league_name = str(comp_obj or "Compétition Européenne").strip()
-        comp_id = None
-        comp_type = "CUP"
-
-    area_obj = item.get("area") or item.get("country") or {}
-    if isinstance(area_obj, dict):
-        country_name = str(area_obj.get("name") or area_obj.get("title") or "Europe").strip()
-        flag_url = str(area_obj.get("flag") or area_obj.get("logo") or "").strip()
-    else:
-        country_name = str(area_obj or "Europe").strip()
-        flag_url = ""
-
-    score_obj = item.get("score") or {}
-    ft_obj = score_obj.get("fullTime") or score_obj.get("ft") or {}
-    hg = ft_obj.get("home") if isinstance(ft_obj, dict) else item.get("homeScore")
-    ag = ft_obj.get("away") if isinstance(ft_obj, dict) else item.get("awayScore")
-
-    home_obj = item.get("homeTeam") if isinstance(item.get("homeTeam"), dict) else {}
-    away_obj = item.get("awayTeam") if isinstance(item.get("awayTeam"), dict) else {}
-
-    utc_str = _normalize_sportapi_utc(item)
-    match_id = item.get("id") or item.get("matchId") or item.get("eventId") or f"sapi-{home_name}-{away_name}-{utc_str}"
-
-    return {
-        "id": match_id,
-        "utcDate": utc_str,
-        "status": _normalize_sportapi_status(item.get("status")),
-        "area": {"name": country_name or "Europe", "flag": flag_url},
-        "competition": {"id": comp_id, "name": league_name or "UEFA Europa / Conference League", "type": comp_type},
-        "homeTeam": {
-            "id": home_obj.get("id"),
-            "name": home_name,
-            "crest": str(home_obj.get("crest") or home_obj.get("logo") or item.get("homeCrest") or "")
-        },
-        "awayTeam": {
-            "id": away_obj.get("id"),
-            "name": away_name,
-            "crest": str(away_obj.get("crest") or away_obj.get("logo") or item.get("awayCrest") or "")
-        },
-        "score": {"fullTime": {"home": hg, "away": ag}},
-        "_source": "sportapi"
-    }
-
 def api_get(endpoint, params=None, timeout=8, retries=2):
     global RATE_LIMIT_UNTIL
     if not API_KEY:
@@ -199,7 +77,7 @@ def api_get(endpoint, params=None, timeout=8, retries=2):
     for attempt in range(retries + 1):
         try:
             req = requests.get(
-                f"{BASE_URL.rstrip('/')}{endpoint}",
+                f"{BASE_URL}{endpoint}",
                 headers=HEADERS,
                 params=params,
                 timeout=timeout
@@ -226,97 +104,14 @@ def api_get(endpoint, params=None, timeout=8, retries=2):
     return None
 
 def fetch_matches_from_api(date_from, date_to):
-    """API primaire : football-data.org."""
-    data = api_get(
-        "/matches",
-        params={
-            "dateFrom": date_from.strftime("%Y-%m-%d"),
-            "dateTo": date_to.strftime("%Y-%m-%d")
-        },
-        timeout=9,
-        retries=1
-    )
+    params = {
+        "dateFrom": date_from.strftime("%Y-%m-%d"),
+        "dateTo": date_to.strftime("%Y-%m-%d")
+    }
+    data = api_get("/matches", params=params, timeout=10, retries=2)
     if isinstance(data, dict) and isinstance(data.get("matches"), list):
         return data["matches"]
     return []
-
-def fetch_sportapi_matches(date_from, date_to):
-    """API secondaire : SportAPI.ai (/fixtures/date/YYYY-MM-DD) avec cache 30 min."""
-    global SPORTAPI_MATCHES_CACHE, SPORTAPI_CACHE_UNTIL
-    if not SPORTAPI_KEY:
-        return []
-
-    now = time.time()
-    if SPORTAPI_MATCHES_CACHE is not None and now < SPORTAPI_CACHE_UNTIL:
-        return SPORTAPI_MATCHES_CACHE
-
-    headers = {
-        "X-Api-Key": SPORTAPI_KEY,
-        "Accept": "application/json"
-    }
-
-    normalized = []
-    start_day = date_from.date()
-    end_day = date_to.date()
-    day_cursor = start_day
-    days_checked = 0
-
-    while day_cursor <= end_day and days_checked < 5:
-        date_str = day_cursor.strftime("%Y-%m-%d")
-        ep = f"/fixtures/date/{date_str}"
-        try:
-            resp = requests.get(
-                f"{SPORTAPI_BASE_URL.rstrip('/')}{ep}",
-                headers=headers,
-                timeout=8
-            )
-            if resp.status_code == 200:
-                payload = resp.json()
-                raw_list = []
-                if isinstance(payload, list):
-                    raw_list = payload
-                elif isinstance(payload, dict):
-                    for key in ("fixtures", "matches", "data", "events", "results", "items"):
-                        if isinstance(payload.get(key), list):
-                            raw_list = payload[key]
-                            break
-                for row in raw_list:
-                    norm = normalize_sportapi_match(row)
-                    if norm:
-                        normalized.append(norm)
-            else:
-                print(f"[SPORTAPI STATUS] {ep} -> HTTP {resp.status_code}")
-        except requests.RequestException as e:
-            print(f"[SPORTAPI WARN] {ep}: {e}")
-        except Exception as e:
-            print(f"[SPORTAPI ERR] {ep}: {e}")
-
-        day_cursor += timedelta(days=1)
-        days_checked += 1
-
-    print(f"[SPORTAPI] {len(normalized)} match(es) récupéré(s) entre {start_day} et {end_day}")
-    SPORTAPI_MATCHES_CACHE = normalized
-    SPORTAPI_CACHE_UNTIL = now + 1800
-    return normalized
-
-def merge_matches_with_secondary(primary_matches, secondary_matches):
-    """Fusionne football-data.org et SportAPI.ai sans doublons."""
-    merged = []
-    seen = set()
-
-    for src_list in (primary_matches or [], secondary_matches or []):
-        for m in (src_list or []):
-            if not isinstance(m, dict):
-                continue
-            home = _extract_team_name(m.get("homeTeam")).lower()
-            away = _extract_team_name(m.get("awayTeam")).lower()
-            day_key = str(m.get("utcDate") or "")[:10]
-            key = (home, away, day_key)
-            if home and away and key not in seen:
-                seen.add(key)
-                merged.append(m)
-
-    return merged
 
 def get_league_standings(competition_id):
     if not competition_id:
@@ -406,6 +201,7 @@ def save_history_store(records):
         print(f"[HISTORY SAVE WARN] {e}")
 
 def evaluate_pick_outcome(prediction_label, home_goals, away_goals):
+    """Évalue si un pronostic enregistré est réussi ('WIN'), raté ('LOSS') ou en attente ('PENDING')."""
     if home_goals is None or away_goals is None:
         return "PENDING", None
 
@@ -631,6 +427,7 @@ def evaluate_absences(team_name, absences_db=KEY_ABSENCES_DB):
 # ==========================================
 
 class FormAndPatternAgent:
+    """AGENT 1 : Analyse de la forme récente, victoires dom/ext, buts et séries"""
     def analyze_team_form(self, team_id, team_name, season_stats):
         season_stats = season_stats or {}
         recent = get_team_recent_matches(team_id, limit=6)
@@ -741,6 +538,7 @@ class FormAndPatternAgent:
         }
 
 class ContextAndH2HAgent:
+    """AGENT 2 : Contexte compétition, H2H, absences clés et détection de pièges"""
     def evaluate_context(self, match_raw, home_stats, away_stats, home_form, away_form, is_fallback):
         comp = match_raw.get("competition") or {}
         comp_type = str(comp.get("type") or "LEAGUE")
@@ -819,6 +617,7 @@ class ContextAndH2HAgent:
         }
 
 class PoissonProbabilityAgent:
+    """AGENT 3 : Moteur probabiliste (Loi de Poisson étendue)"""
     def compute(self, lambda_home, lambda_away):
         lh = max(0.15, min(5.0, safe_float(lambda_home, 1.2)))
         la = max(0.15, min(5.0, safe_float(lambda_away, 1.0)))
@@ -875,6 +674,7 @@ class PoissonProbabilityAgent:
         }
 
 class BriefDecisionAgent:
+    """AGENT 4 : Synthèse façon 'Le Brief' (Verdict, Conviction & Arguments)"""
     def decide(self, home_name, away_name, home_form, away_form, context, poisson):
         trap_penalty = safe_float(context.get("trap_penalty"))
         is_cup = bool(context.get("is_cup"))
@@ -1079,95 +879,6 @@ def build_safe_secondary_fallback(m, home_name, away_name, country, flag, league
         "metrics": {"dom_domination": 35, "ext_domination": 35, "draw_prob": 30, "attack_pressure": 50, "defense_stability": 78}
     }
 
-def build_strict_3plus_carousel_pages(main_matches, secondary_matches, use_ai=True):
-    """5 pages strictes (HIGH >= 80%) sur les 2 APIs avec cache 15 min pour Gemini."""
-    global CAROUSEL_3PLUS_CACHE, CAROUSEL_3PLUS_CACHE_UNTIL
-
-    pool = list(main_matches or []) + list(secondary_matches or [])
-    strict_pool = [
-        m for m in pool
-        if str(m.get("conviction_code") or "") == "HIGH" and safe_float(m.get("confidence"), 0.0) >= 80.0
-    ]
-    strict_pool.sort(key=lambda m: safe_float(m.get("confidence")), reverse=True)
-
-    now = time.time()
-    cache_key = tuple(str(m.get("id")) for m in strict_pool[:10])
-    if (
-        CAROUSEL_3PLUS_CACHE is not None
-        and now < CAROUSEL_3PLUS_CACHE_UNTIL
-        and CAROUSEL_3PLUS_CACHE.get("key") == cache_key
-    ):
-        return CAROUSEL_3PLUS_CACHE["pages"]
-
-    pages = []
-    for idx in range(5):
-        legs = strict_pool[idx * 2 : idx * 2 + 2]
-        if not legs:
-            pages.append({
-                "page": idx + 1,
-                "eligible": False,
-                "title": f"Page {idx + 1} — Aucun signal strict 3.00+",
-                "odd": "3.00+",
-                "confidence_label": "0% (Jamais 100% garanti)",
-                "caption": "En attente de matchs HIGH (≥80%) sur les 2 APIs (72h).",
-                "ai_verdict": "Filtre strict actif : aucune page forcée sans validation multi-agents.",
-                "mediaType": "animation",
-                "mediaUrl": "",
-                "picks": [],
-            })
-            continue
-
-        combined_conf = round(
-            min(91.0, sum(safe_float(x.get("confidence")) for x in legs) / len(legs)),
-            1,
-        )
-        ai_note = "Multi-agents validé (filtre strict HIGH)."
-        if use_ai and ai_client:
-            try:
-                summary = "; ".join(
-                    f"{x.get('home')} vs {x.get('away')} [{x.get('prediction')}, {x.get('confidence')}%]"
-                    for x in legs
-                )
-                resp = ai_client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=(
-                        "En 2 phrases max en français, résume ce ticket 72h cible 3.00+ "
-                        f"et rappelle le risque réel (jamais 100% sûr) : {summary}"
-                    ),
-                )
-                if getattr(resp, "text", None):
-                    ai_note = resp.text.strip()
-            except Exception as e:
-                print(f"[CAROUSEL AI WARN] {e}")
-
-        pages.append({
-            "page": idx + 1,
-            "eligible": True,
-            "title": f"{legs[0].get('home')} vs {legs[0].get('away')} • 3.00+",
-            "odd": "3.00+",
-            "confidence_label": f"Modèle {combined_conf}% (plafonné, jamais 100%)",
-            "caption": " + ".join(f"{x.get('home')}–{x.get('away')} ({x.get('prediction')})" for x in legs),
-            "ai_verdict": ai_note,
-            "mediaType": "image",
-            "mediaUrl": "",
-            "picks": [
-                {
-                    "id": p.get("id"),
-                    "home": p.get("home"),
-                    "away": p.get("away"),
-                    "league": p.get("league"),
-                    "prediction": p.get("prediction"),
-                    "confidence": p.get("confidence"),
-                    "conviction_code": p.get("conviction_code"),
-                }
-                for p in legs
-            ],
-        })
-
-    CAROUSEL_3PLUS_CACHE = {"key": cache_key, "pages": pages}
-    CAROUSEL_3PLUS_CACHE_UNTIL = now + 900
-    return pages
-
 # ==========================================
 # ROUTES FLASK & MOTEUR IA GEMINI
 # ==========================================
@@ -1208,7 +919,7 @@ def generate_ai_brief():
         """
 
         response = ai_client.models.generate_content(
-            model="gemini-2.5-flash",
+            model="gemini-3.8-flash",
             contents=prompt
         )
 
@@ -1223,73 +934,17 @@ def generate_ai_brief():
             "reply": f"Le moteur IA est momentanément occupé ({e})."
         }), 200
 
-@app.route('/api/generate-flyer-image', methods=['POST'])
-def generate_flyer_image():
-    if not ai_client:
-        return jsonify({"status": "error", "error": "GEMINI_API_KEY manquante."}), 200
-
-    payload = request.get_json(silent=True) or {}
-    page = payload.get("page") or {}
-    title = str(page.get("title") or "FootScan AI 72h Flyer").strip()
-    odd = str(page.get("odd") or "3.00").strip()
-    caption = str(page.get("caption") or "").strip()
-    picks = page.get("picks") or []
-
-    picks_txt = "; ".join(
-        f"{p.get('home')} v {p.get('away')} ({p.get('prediction')})"
-        for p in picks if isinstance(p, dict)
-    )
-    prompt = (
-        "Minimalist luxury sports editorial flyer on obsidian dark background (#0C0C0F) "
-        "with symmetrical tuxedo-inspired framing and burnt orange accent (#FF4D1C). "
-        f"Header badge: '72H TARGET {odd}+'. Title: '{title}'. "
-        f"Matches: {picks_txt or caption}. Clean typography, stadium light flares, no clutter."
-    )
-
-    for model_name in IMAGE_MODELS:
-        try:
-            resp = ai_client.models.generate_content(
-                model=model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_modalities=["IMAGE"],
-                    image_config=types.ImageConfig(aspect_ratio="16:9"),
-                ),
-            )
-            candidates = getattr(resp, "candidates", None) or []
-            for cand in candidates:
-                content = getattr(cand, "content", None)
-                for part in getattr(content, "parts", None) or []:
-                    inline = getattr(part, "inline_data", None)
-                    if inline and getattr(inline, "data", None):
-                        mime = getattr(inline, "mime_type", None) or "image/png"
-                        raw = inline.data
-                        b64 = raw if isinstance(raw, str) else base64.b64encode(raw).decode("ascii")
-                        return jsonify({
-                            "status": "success",
-                            "model": model_name,
-                            "mediaUrl": f"data:{mime};base64,{b64}",
-                        }), 200
-        except Exception as e:
-            print(f"[IMAGE GEN WARN] {model_name}: {e}")
-
-    return jsonify({"status": "error", "error": "Génération d'image indisponible sur ce compte/modèle."}), 200
-
 @app.route('/api/scan')
 def scan_matches():
     try:
         now_utc = datetime.now(timezone.utc)
         target_date = now_utc + timedelta(hours=12)
-        primary_matches = fetch_matches_from_api(now_utc, target_date)
-        secondary_api_matches = fetch_sportapi_matches(now_utc, target_date)
-        raw_matches = merge_matches_with_secondary(primary_matches, secondary_api_matches)
+        raw_matches = fetch_matches_from_api(now_utc, target_date)
         time_window_label = "Prochaines 12h"
 
         if not raw_matches:
             target_date = now_utc + timedelta(hours=48)
-            primary_matches = fetch_matches_from_api(now_utc, target_date)
-            secondary_api_matches = fetch_sportapi_matches(now_utc, target_date)
-            raw_matches = merge_matches_with_secondary(primary_matches, secondary_api_matches)
+            raw_matches = fetch_matches_from_api(now_utc, target_date)
             time_window_label = "Prochaines 48h (Le Brief Étendu)"
 
         main_matches = []
@@ -1410,7 +1065,6 @@ def scan_matches():
             })
 
         history_records, learning_summary = record_and_resolve_history(raw_matches, main_matches)
-        carousel_3plus_pages = build_strict_3plus_carousel_pages(main_matches, secondary_matches, use_ai=True)
 
         return jsonify({
             "status": "success",
@@ -1421,7 +1075,6 @@ def scan_matches():
             "countries": sorted_countries,
             "matches": main_matches,
             "secondary_matches": secondary_matches,
-            "carousel_3plus_pages": carousel_3plus_pages,
             "history": history_records[:60],
             "learning_summary": learning_summary
         })
@@ -1439,7 +1092,6 @@ def scan_matches():
             "countries": [],
             "matches": [],
             "secondary_matches": [],
-            "carousel_3plus_pages": build_strict_3plus_carousel_pages([], [], use_ai=False),
             "history": fallback_hist[:60],
             "learning_summary": learning_agent.summarize_history(fallback_hist)
         }), 200

@@ -19,13 +19,6 @@ API_KEY = os.environ.get("FOOTBALL_DATA_API_KEY", os.environ.get("FOOTBALL_DATA_
 BASE_URL = os.environ.get("FOOTBALL_DATA_BASE_URL", "https://api.football-data.org/v4")
 HEADERS = {"X-Auth-Token": API_KEY} if API_KEY else {}
 
-API_KEY = os.environ.get("SPORTAPI_KEY", os.environ.get("SPORTAPI_KEY", "sk_live_67439c2a8b17f8852650ca35c395c194cd013812))
-BASE_URL = os.environ.get("SPORTAPI_BASE_URL", "https://sportapi.ai/api")
-HEADERS = {"X-Auth-Token": API_KEY} if API_KEY else {
-    "X-Api-Key": SPORTAPI_KEY,
-    "Authorization": f"Bearer {SPORTAPI_KEY}",
-    "Accept": "application/json"}
-
 NINJAS_API_KEY = os.environ.get("NINJAS_API_KEY", os.environ.get("API_NINJAS_KEY", "PBm8FZ8AnSFj30Wjp5Z4LJDclsw7aDxESgMzdgqJ"))
 NINJAS_BASE_URL = os.environ.get("NINJAS_BASE_URL", "https://api.api-ninjas.com/v1")
 NINJAS_LEAGUES = [

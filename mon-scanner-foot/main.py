@@ -11,9 +11,9 @@ from google.genai import types
 
 app = Flask(name)
 
-#==========================================
-#CONFIGURATION FOOTBALL-DATA.ORG API & MOTEUR IA
-#==========================================
+# ==========================================
+# CONFIGURATION FOOTBALL-DATA.ORG API & MOTEUR IA
+# ==========================================
 
 FOOTBALL_DATA_API_KEY = os.environ.get("FOOTBALL_DATA_API_KEY",os.environ.get("FD_API_KEY", "6a7f0cc1d0594fe48481f70b3dc9cfe7")).strip()
 FOOTBALL_DATA_BASE_URL = os.environ.get("FOOTBALL_DATA_BASE_URL","https://api.football-data.org/v4").rstrip("/")
@@ -76,11 +76,9 @@ KEY_ABSENCES_DB = {
 # }
 }
 
-==========================================
-
-UTILITAIRES & COUCHE RÉSEAU FOOTBALL-DATA.ORG
-
-==========================================
+# ==========================================
+# UTILITAIRES & COUCHE RÉSEAU FOOTBALL-DATA.ORG
+# ==========================================
 
 def safe_int(val, default=0):
 try:
@@ -281,12 +279,9 @@ H2H_CACHE[match_id] = (matches, time.time() + 7200)
 return matches
 
 
-
-==========================================
-
-HISTORIQUE RÉSILIENT & AUTO-APPRENTISSAGE
-
-==========================================
+# ==========================================
+# HISTORIQUE RÉSILIENT & AUTO-APPRENTISSAGE
+# ==========================================
 
 def load_history_store():
 global MEMORY_HISTORY_CACHE
@@ -563,11 +558,9 @@ return {
 
 
 
-==========================================
-
-SYSTÈME MULTI-AGENTS (MÉTHODE "LE BRIEF")
-
-==========================================
+# ==========================================
+# SYSTÈME MULTI-AGENTS (MÉTHODE "LE BRIEF")
+# ==========================================
 
 class FormAndPatternAgent:
 def analyze_team_form(self, team_id, team_name, season_stats):
@@ -1123,11 +1116,9 @@ return pages
 
 
 
-==========================================
-
-ROUTES FLASK & MOTEUR IA GEMINI
-
-==========================================
+# ==========================================
+# ROUTES FLASK & MOTEUR IA GEMINI
+# ==========================================
 
 @app.route('/')
 def home():

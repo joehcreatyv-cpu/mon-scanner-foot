@@ -15,9 +15,14 @@ app = Flask(__name__)
 # CONFIGURATION FOOTBALL-DATA.ORG API & MOTEUR IA
 # ==========================================
 
-API_KEY = os.environ.get("FOOTBALL_DATA_API_KEY", os.environ.get("FOOTBALL_DATA_KEY", "6a7f0cc1d0594fe48481f70b3dc9cfe7"))
-BASE_URL = os.environ.get("FOOTBALL_DATA_BASE_URL", "https://api.football-data.org/v4")
-HEADERS = {"X-Auth-Token": API_KEY} if API_KEY else {}
+FOOTBALL_DATA_API_KEY = os.environ.get(
+    "FOOTBALL_DATA_API_KEY",
+    os.environ.get("FD_API_KEY", "6a7f0cc1d0594fe48481f70b3dc9cfe7")
+).strip()
+FOOTBALL_DATA_BASE_URL = os.environ.get(
+    "FOOTBALL_DATA_BASE_URL",
+    "https://api.football-data.org/v4"
+).rstrip("/")
 
 # Codes par défaut étendus (si /v4/competitions ne répond pas ou est restreint)
 # Note : La disponibilité réelle dépend de votre abonnement Football-Data.org (FREE vs PAID)

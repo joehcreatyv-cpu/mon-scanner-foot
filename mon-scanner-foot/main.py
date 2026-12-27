@@ -64,7 +64,7 @@ DEFAULT_FD_COMPETITIONS = [
     "AFC",   # AFC Champions League (si exposée sur le compte)
 ]
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "AQ.Ab8RN6Ksxs9y3FwqgaIv2hF68J-efD5Qlop5-MAo3aLiDwLMFQ").strip()
 
 ai_client = None
 if GEMINI_API_KEY:

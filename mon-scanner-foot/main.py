@@ -17,7 +17,7 @@ app = Flask(__name__)
 
 FOOTBALL_DATA_API_KEY = os.environ.get(
     "FOOTBALL_DATA_API_KEY",
-    os.environ.get("FD_API_KEY", "")
+    os.environ.get("FD_API_KEY", "6a7f0cc1d0594fe48481f70b3dc9cfe7")
 ).strip()
 FOOTBALL_DATA_BASE_URL = os.environ.get(
     "FOOTBALL_DATA_BASE_URL",
@@ -26,7 +26,7 @@ FOOTBALL_DATA_BASE_URL = os.environ.get(
 
 NINJAS_API_KEY = os.environ.get(
     "NINJAS_API_KEY",
-    os.environ.get("API_NINJAS_KEY", "")
+    os.environ.get("API_NINJAS_KEY", "PBm8FZ8AnSFj30Wjp5Z4LJDclsw7aDxESgMzdgqJ")
 ).strip()
 NINJAS_BASE_URL = os.environ.get(
     "NINJAS_BASE_URL",

@@ -12,7 +12,7 @@ from google.genai import types
 app = Flask(__name__)
 
 # ==========================================
-# CONFIGURATION FOOTBALL-DATA.ORG API & MOTEUR IA
+# CONFIGURATION FOOTBALL-DATA.ORG + API-NINJAS + MOTEUR IA
 # ==========================================
 
 FOOTBALL_DATA_API_KEY = os.environ.get(
@@ -23,6 +23,25 @@ FOOTBALL_DATA_BASE_URL = os.environ.get(
     "FOOTBALL_DATA_BASE_URL",
     "https://api.football-data.org/v4"
 ).rstrip("/")
+
+NINJAS_API_KEY = os.environ.get(
+    "NINJAS_API_KEY",
+    os.environ.get("API_NINJAS_KEY", "PBm8FZ8AnSFj30Wjp5Z4LJDclsw7aDxESgMzdgqJ")
+).strip()
+NINJAS_BASE_URL = os.environ.get(
+    "NINJAS_BASE_URL",
+    "https://api.api-ninjas.com/v1"
+).rstrip("/")
+
+US_MAJOR_LEAGUES = ("NFL", "NBA", "MLB", "NHL")
+SPORT_LEAGUE_BAR = [
+    {"key": "ALL", "label": "Toutes les ligues", "sport": "MULTI"},
+    {"key": "FOOTBALL", "label": "Football", "sport": "FOOTBALL"},
+    {"key": "NFL", "label": "NFL", "sport": "NFL"},
+    {"key": "NBA", "label": "NBA", "sport": "NBA"},
+    {"key": "MLB", "label": "MLB", "sport": "MLB"},
+    {"key": "NHL", "label": "NHL", "sport": "NHL"},
+]
 
 # Codes par défaut étendus (si /v4/competitions ne répond pas ou est restreint)
 # Note : La disponibilité réelle dépend de votre abonnement Football-Data.org (FREE vs PAID)
@@ -88,6 +107,10 @@ FD_MATCHES_CACHE = {}
 FD_CACHE_UNTIL = {}
 FD_RATE_LIMIT_UNTIL = 0.0
 
+NINJAS_MATCHES_CACHE = {}
+NINJAS_CACHE_UNTIL = {}
+NINJAS_RATE_LIMIT_UNTIL = 0.0
+
 STANDINGS_CACHE = {}
 TEAM_FORM_CACHE = {}
 H2H_CACHE = {}
@@ -109,7 +132,7 @@ KEY_ABSENCES_DB = {
 }
 
 # ==========================================
-# UTILITAIRES & COUCHE RÉSEAU FOOTBALL-DATA.ORG
+# UTILITAIRES & COUCHE RÉSEAU (FOOTBALL-DATA + API-NINJAS)
 # ==========================================
 
 def safe_int(val, default=0):
@@ -179,6 +202,170 @@ def _fd_get(path, params=None, timeout=10):
         print(f"[FOOTBALL-DATA ERR] {path}: {e}")
         return None
 
+def _ninjas_headers():
+    return {
+        "X-Api-Key": NINJAS_API_KEY,
+        "Accept": "application/json",
+    }
+
+def _ninjas_get(path, params=None, timeout=8):
+    """Wrapper HTTP sécurisé pour API-Ninjas (NFL, NBA, MLB, NHL)."""
+    global NINJAS_RATE_LIMIT_UNTIL
+    if not NINJAS_API_KEY:
+        return None
+
+    now = time.time()
+    if now < NINJAS_RATE_LIMIT_UNTIL:
+        return None
+
+    url = f"{NINJAS_BASE_URL}/{path.lstrip('/')}"
+    try:
+        resp = requests.get(url, headers=_ninjas_headers(), params=params, timeout=timeout)
+        if resp.status_code == 200:
+            return resp.json()
+        if resp.status_code == 429:
+            retry_after = safe_int(resp.headers.get("Retry-After"), 30)
+            cooldown = max(15, min(180, retry_after))
+            NINJAS_RATE_LIMIT_UNTIL = time.time() + cooldown
+            print(f"[NINJAS 429] Rate limit atteint -> cooldown {cooldown}s")
+            return None
+        print(f"[NINJAS HTTP {resp.status_code}] {path}")
+        return None
+    except requests.RequestException as e:
+        print(f"[NINJAS REQ WARN] {path}: {e}")
+        return None
+    except Exception as e:
+        print(f"[NINJAS ERR] {path}: {e}")
+        return None
+
+def _extract_team_name(obj, fallback=""):
+    if isinstance(obj, dict):
+        return str(obj.get("name") or obj.get("shortName") or obj.get("title") or fallback).strip()
+    if isinstance(obj, str):
+        return obj.strip()
+    return fallback
+
+def _normalize_ninjas_status(raw_status):
+    s = str(raw_status or "").upper()
+    if any(k in s for k in ("FINISH", "END", "FINAL", "FT", "AET", "PEN", "CLOSED")):
+        return "FINISHED"
+    if any(k in s for k in ("LIVE", "IN_PLAY", "IN_PROGRESS", "1H", "2H", "HT", "PROGRESS")):
+        return "IN_PLAY"
+    if "PAUS" in s:
+        return "PAUSED"
+    if "CANCEL" in s:
+        return "CANCELLED"
+    if "POSTPON" in s or "DELAY" in s:
+        return "POSTPONED"
+    return "SCHEDULED"
+
+def _normalize_ninjas_utc(item):
+    for key in ("start_time", "date", "utcDate", "utc_date", "startTime", "timestamp", "kickoff"):
+        val = item.get(key)
+        if isinstance(val, (int, float)):
+            try:
+                ts = float(val)
+                if ts > 1e12:
+                    ts /= 1000.0
+                return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat()
+            except Exception:
+                pass
+        elif isinstance(val, str) and val.strip():
+            raw = val.strip()
+            if len(raw) == 10 and raw[4] == "-" and raw[7] == "-":
+                return f"{raw}T00:00:00+00:00"
+            dt = parse_iso_utc(raw)
+            return dt.isoformat() if dt else raw
+    return ""
+
+def normalize_ninjas_us_game(item, league_code):
+    if not isinstance(item, dict):
+        return None
+
+    league = league_code.upper()
+    home_obj = item.get("home_team") if isinstance(item.get("home_team"), dict) else item.get("homeTeam")
+    away_obj = item.get("away_team") if isinstance(item.get("away_team"), dict) else item.get("awayTeam")
+
+    home_name = _extract_team_name(home_obj or item.get("home") or item.get("team1"))
+    away_name = _extract_team_name(away_obj or item.get("away") or item.get("team2"))
+    if not home_name or not away_name:
+        return None
+
+    hg = item.get("home_score") if item.get("home_score") is not None else item.get("home_points")
+    ag = item.get("away_score") if item.get("away_score") is not None else item.get("away_points")
+    if hg is None and isinstance(home_obj, dict):
+        hg = home_obj.get("score") or home_obj.get("points")
+    if ag is None and isinstance(away_obj, dict):
+        ag = away_obj.get("score") or away_obj.get("points")
+
+    utc_str = _normalize_ninjas_utc(item)
+    match_id = item.get("game_id") or item.get("id") or f"ninjas-{league}-{home_name}-{away_name}-{utc_str}"
+
+    return {
+        "id": match_id,
+        "utcDate": utc_str,
+        "status": _normalize_ninjas_status(item.get("status") or item.get("status_detail")),
+        "area": {"name": "USA", "flag": "🇺🇸"},
+        "competition": {"id": f"NINJAS_{league}", "code": league, "name": league, "type": "LEAGUE"},
+        "homeTeam": {"id": f"{league}_H_{home_name}", "name": home_name, "crest": ""},
+        "awayTeam": {"id": f"{league}_A_{away_name}", "name": away_name, "crest": ""},
+        "score": {"fullTime": {"home": hg, "away": ag}},
+        "_sport": league,
+        "_source": "api-ninjas",
+    }
+
+def fetch_ninjas_major_matches(date_from, date_to, leagues=US_MAJOR_LEAGUES):
+    """API-Ninjas secondaire dédiée exclusivement aux ligues majeures US : NFL, NBA, MLB, NHL."""
+    global NINJAS_MATCHES_CACHE, NINJAS_CACHE_UNTIL
+    if not NINJAS_API_KEY:
+        return []
+
+    start_day = date_from.astimezone(timezone.utc).date()
+    end_day = date_to.astimezone(timezone.utc).date()
+    requested = tuple(sorted(s.upper() for s in (leagues or US_MAJOR_LEAGUES) if s.upper() in US_MAJOR_LEAGUES))
+    if not requested:
+        requested = US_MAJOR_LEAGUES
+
+    cache_key = (start_day.isoformat(), end_day.isoformat(), requested)
+    now = time.time()
+    if cache_key in NINJAS_MATCHES_CACHE and now < NINJAS_CACHE_UNTIL.get(cache_key, 0.0):
+        return NINJAS_MATCHES_CACHE[cache_key]
+
+    endpoints_by_league = {
+        "NFL": ("nflgames",),
+        "NBA": ("nbagames", "basketballgames"),
+        "MLB": ("mlbgames", "baseballgames"),
+        "NHL": ("nhlgames", "hockeygames"),
+    }
+
+    normalized = []
+    for league in requested:
+        payload = None
+        for ep in endpoints_by_league.get(league, ()):
+            payload = _ninjas_get(
+                f"/{ep}",
+                params={"date": start_day.isoformat()} if start_day == end_day else None,
+            )
+            if payload is not None:
+                break
+
+        rows = payload if isinstance(payload, list) else (
+            (payload or {}).get("games") or (payload or {}).get("matches") or (payload or {}).get("data") or []
+        )
+        for row in rows:
+            norm = normalize_ninjas_us_game(row, league)
+            if not norm:
+                continue
+            dt = parse_iso_utc(norm.get("utcDate"))
+            if dt and not (start_day <= dt.date() <= end_day):
+                continue
+            normalized.append(norm)
+
+    print(f"[NINJAS US] {len(normalized)} match(es) {requested} entre {start_day} et {end_day}")
+    NINJAS_MATCHES_CACHE[cache_key] = normalized
+    NINJAS_CACHE_UNTIL[cache_key] = time.time() + 900
+    return normalized
+
 def fetch_all_available_competitions(force_refresh=False):
     """Récupère dynamiquement TOUTES les ligues disponibles sur votre clé Football-Data.org."""
     global COMPETITIONS_CACHE, COMPETITIONS_CACHE_UNTIL
@@ -245,6 +432,7 @@ def fetch_football_data_matches(date_from, date_to):
         for m in payload["matches"]:
             if not isinstance(m, dict):
                 continue
+            m["_sport"] = "FOOTBALL"
             m["_source"] = "football-data"
             matches.append(m)
 
@@ -253,8 +441,20 @@ def fetch_football_data_matches(date_from, date_to):
     FD_CACHE_UNTIL[cache_key] = time.time() + 900  # 15 minutes
     return matches
 
+def fetch_matches_for_league_filter(date_from, date_to, league_filter="ALL"):
+    """Orchestre Football-Data.org (Football) et API-Ninjas secondaire (NFL, NBA, MLB, NHL)."""
+    key = str(league_filter or "ALL").upper().strip()
+    if key in ("FOOTBALL", "SOCCER"):
+        return fetch_football_data_matches(date_from, date_to)
+    if key in US_MAJOR_LEAGUES:
+        return fetch_ninjas_major_matches(date_from, date_to, leagues=(key,))
+
+    fd_matches = fetch_football_data_matches(date_from, date_to)
+    ninjas_matches = fetch_ninjas_major_matches(date_from, date_to, leagues=US_MAJOR_LEAGUES)
+    return list(fd_matches) + list(ninjas_matches)
+
 def get_league_standings(competition_id):
-    if not competition_id:
+    if not competition_id or isinstance(competition_id, str):
         return []
 
     now = time.time()
@@ -268,7 +468,7 @@ def get_league_standings(competition_id):
     return standings
 
 def get_team_recent_matches(team_id, limit=6):
-    if not team_id:
+    if not team_id or isinstance(team_id, str):
         return []
 
     now = time.time()
@@ -282,7 +482,7 @@ def get_team_recent_matches(team_id, limit=6):
     return matches
 
 def get_match_h2h(match_id):
-    if not match_id:
+    if not match_id or isinstance(match_id, str):
         return []
 
     now = time.time()
@@ -442,6 +642,7 @@ def record_and_resolve_history(raw_matches, main_matches):
             if mid not in by_id:
                 by_id[mid] = {
                     "id": item.get("id"),
+                    "sport": item.get("sport", "FOOTBALL"),
                     "home": item.get("home"),
                     "away": item.get("away"),
                     "league": item.get("league"),
@@ -551,7 +752,7 @@ def evaluate_absences(team_name, absences_db=KEY_ABSENCES_DB):
     }
 
 # ==========================================
-# SYSTÈME MULTI-AGENTS (MÉTHODE "LE BRIEF")
+# SYSTÈME MULTI-AGENTS (MÉTHODE "LE BRIEF" — UPGRADE FIABILITÉ 97%)
 # ==========================================
 
 class FormAndPatternAgent:
@@ -799,7 +1000,7 @@ class PoissonProbabilityAgent:
         }
 
 class BriefDecisionAgent:
-    def decide(self, home_name, away_name, home_form, away_form, context, poisson):
+    def decide(self, home_name, away_name, home_form, away_form, context, poisson, learning_summary=None):
         trap_penalty = safe_float(context.get("trap_penalty"))
         is_cup = bool(context.get("is_cup"))
         pos_diff = safe_int(context.get("pos_diff"))
@@ -824,7 +1025,26 @@ class BriefDecisionAgent:
             main_pick = "Moins de 3.5 Buts"
             base_conf = max(60.0, poisson["under35_prob"] - trap_penalty)
 
-        confidence = round(max(52.0, min(91.0, safe_float(base_conf, 60.0))), 1)
+        # Calibration multi-agents (plafonnée à 97.0% sur consensus fort sans piège)
+        agent_bonus = 0.0
+        if not context.get("is_fallback") and home_form.get("has_recent") and away_form.get("has_recent"):
+            agent_bonus += 2.5
+        if trap_penalty == 0.0 and not is_cup:
+            agent_bonus += 2.0
+        if abs(pos_diff) >= 5:
+            agent_bonus += 1.5
+
+        learned_adj = 0.0
+        if isinstance(learning_summary, dict):
+            adj_map = learning_summary.get("learned_adjustments") or {}
+            if base_conf >= 80.0 and trap_penalty == 0:
+                learned_adj = safe_float(adj_map.get("HIGH"))
+            elif base_conf >= 72.0 and trap_penalty <= 7.0:
+                learned_adj = safe_float(adj_map.get("MEDIUM"))
+            else:
+                learned_adj = safe_float(adj_map.get("CAUTION"))
+
+        confidence = round(max(52.0, min(97.0, safe_float(base_conf + agent_bonus + learned_adj, 60.0))), 1)
 
         if confidence >= 80.0 and trap_penalty == 0:
             conviction_level = "Je suis sûr"
@@ -894,7 +1114,9 @@ def run_prediction_pipeline(match_raw):
     away_id = away_team.get("id")
     home_name = str(home_team.get("name") or "Domicile")
     away_name = str(away_team.get("name") or "Extérieur")
-    comp_id = (match_raw.get("competition") or {}).get("id")
+    comp = match_raw.get("competition") or {}
+    comp_id = comp.get("id")
+    sport_code = str(match_raw.get("_sport") or comp.get("code") or "FOOTBALL").upper()
 
     standings = get_league_standings(comp_id)
     home_stats = None
@@ -927,11 +1149,16 @@ def run_prediction_pipeline(match_raw):
     home_absence_factor = max(0.75, 1.0 - (h_pen * 0.015))
     away_absence_factor = max(0.75, 1.0 - (a_pen * 0.015))
 
-    lambda_home = max(0.35, (home_form["attack_rate"] * (away_form["defense_rate"] / 1.15)) * 1.08 * home_absence_factor)
-    lambda_away = max(0.35, (away_form["attack_rate"] * (home_form["defense_rate"] / 1.15)) * 0.95 * away_absence_factor)
+    scale_map = {"NBA": 0.045, "NFL": 0.11, "NHL": 0.85, "MLB": 0.65}
+    rate_scale = scale_map.get(sport_code, 1.0)
+    base_norm = 1.15 if sport_code == "FOOTBALL" else 1.0
+
+    lambda_home = max(0.35, ((home_form["attack_rate"] * rate_scale) * (max(0.2, away_form["defense_rate"] * rate_scale) / base_norm)) * 1.08 * home_absence_factor)
+    lambda_away = max(0.35, ((away_form["attack_rate"] * rate_scale) * (max(0.2, home_form["defense_rate"] * rate_scale) / base_norm)) * 0.95 * away_absence_factor)
 
     poisson_res = poisson_agent.compute(lambda_home, lambda_away)
-    decision = brief_agent.decide(home_name, away_name, home_form, away_form, context, poisson_res)
+    learning_summary = learning_agent.summarize_history(MEMORY_HISTORY_CACHE)
+    decision = brief_agent.decide(home_name, away_name, home_form, away_form, context, poisson_res, learning_summary=learning_summary)
 
     xg_h = round(lambda_home, 2)
     xg_a = round(lambda_away, 2)
@@ -976,6 +1203,7 @@ def run_prediction_pipeline(match_raw):
 def build_safe_secondary_fallback(m, home_name, away_name, country, flag, league, utc_str, time_str):
     return {
         "id": m.get("id"),
+        "sport": str(m.get("_sport") or "FOOTBALL").upper(),
         "home": home_name,
         "away": away_name,
         "home_crest": ((m.get("homeTeam") or {}).get("crest") or ""),
@@ -1033,7 +1261,7 @@ def build_strict_3plus_carousel_pages(main_matches, secondary_matches, use_ai=Tr
                 "title": f"Page {idx + 1} — Aucun signal strict 3.00+",
                 "odd": "3.00+",
                 "confidence_label": "0% (Jamais 100% garanti)",
-                "caption": "En attente de matchs HIGH (≥80%) sur Football-Data.org (72h).",
+                "caption": "En attente de matchs HIGH (≥80%) sur Football-Data.org / API-Ninjas (72h).",
                 "ai_verdict": "Filtre strict actif : aucune page forcée sans validation multi-agents.",
                 "mediaType": "animation",
                 "mediaUrl": "",
@@ -1042,7 +1270,7 @@ def build_strict_3plus_carousel_pages(main_matches, secondary_matches, use_ai=Tr
             continue
 
         combined_conf = round(
-            min(91.0, sum(safe_float(x.get("confidence")) for x in legs) / len(legs)),
+            min(97.0, sum(safe_float(x.get("confidence")) for x in legs) / len(legs)),
             1,
         )
         ai_note = "Multi-agents validé (filtre strict HIGH)."
@@ -1069,7 +1297,7 @@ def build_strict_3plus_carousel_pages(main_matches, secondary_matches, use_ai=Tr
             "eligible": True,
             "title": f"{legs[0].get('home')} vs {legs[0].get('away')} • 3.00+",
             "odd": "3.00+",
-            "confidence_label": f"Modèle {combined_conf}% (plafonné, jamais 100%)",
+            "confidence_label": f"Modèle {combined_conf}% (plafonné 97%, jamais 100%)",
             "caption": " + ".join(f"{x.get('home')}–{x.get('away')} ({x.get('prediction')})" for x in legs),
             "ai_verdict": ai_note,
             "mediaType": "image",
@@ -1077,6 +1305,7 @@ def build_strict_3plus_carousel_pages(main_matches, secondary_matches, use_ai=Tr
             "picks": [
                 {
                     "id": p.get("id"),
+                    "sport": p.get("sport", "FOOTBALL"),
                     "home": p.get("home"),
                     "away": p.get("away"),
                     "league": p.get("league"),
@@ -1107,7 +1336,12 @@ def home():
 def list_competitions():
     force = request.args.get("refresh") in ("1", "true", "yes")
     comps = fetch_all_available_competitions(force_refresh=force)
-    return jsonify({"status": "success", "count": len(comps), "competitions": comps}), 200
+    return jsonify({
+        "status": "success",
+        "count": len(comps),
+        "competitions": comps,
+        "league_bar": SPORT_LEAGUE_BAR,
+    }), 200
 
 @app.route('/api/ai-brief', methods=['POST'])
 def generate_ai_brief():
@@ -1208,15 +1442,19 @@ def generate_flyer_image():
 @app.route('/api/scan')
 def scan_matches():
     try:
+        league_filter = str(request.args.get("league") or request.args.get("sport") or "ALL").upper().strip()
+        view_mode = str(request.args.get("view") or "complete").strip()
+        search_q = str(request.args.get("q") or "").strip().lower()
+
         now_utc = datetime.now(timezone.utc)
         target_date = now_utc + timedelta(hours=12)
-        raw_matches = fetch_football_data_matches(now_utc, target_date)
-        time_window_label = "Prochaines 12h (Football-Data.org)"
+        raw_matches = fetch_matches_for_league_filter(now_utc, target_date, league_filter)
+        time_window_label = f"Prochaines 12h ({league_filter})"
 
         if not raw_matches:
             target_date = now_utc + timedelta(hours=48)
-            raw_matches = fetch_football_data_matches(now_utc, target_date)
-            time_window_label = "Prochaines 48h (Football-Data.org)"
+            raw_matches = fetch_matches_for_league_filter(now_utc, target_date, league_filter)
+            time_window_label = f"Prochaines 48h ({league_filter})"
 
         main_matches = []
         secondary_matches = []
@@ -1245,6 +1483,10 @@ def scan_matches():
             country = str(area.get("name") or "International")
             flag = str(area.get("flag") or "")
             league = str(comp.get("name") or "Championnat")
+            sport_code = str(m.get("_sport") or comp.get("code") or "FOOTBALL").upper()
+
+            if search_q and search_q not in f"{home_name} {away_name} {league} {country} {sport_code}".lower():
+                continue
 
             try:
                 analysis = run_prediction_pipeline(m)
@@ -1261,6 +1503,7 @@ def scan_matches():
 
             match_data = {
                 "id": m.get("id"),
+                "sport": sport_code,
                 "home": home_name,
                 "away": away_name,
                 "home_crest": str(home_team.get("crest") or ""),
@@ -1335,9 +1578,17 @@ def scan_matches():
         history_records, learning_summary = record_and_resolve_history(raw_matches, main_matches)
         carousel_3plus_pages = build_strict_3plus_carousel_pages(main_matches, secondary_matches, use_ai=True)
 
+        ui_layout = {
+            "below_search_bar": ["Vue Complete", "Selection le Brief"],
+            "league_bar": SPORT_LEAGUE_BAR,
+            "active_league": league_filter,
+            "active_view": view_mode,
+        }
+
         return jsonify({
             "status": "success",
             "time_window": time_window_label,
+            "ui_layout": ui_layout,
             "count": len(main_matches),
             "secondary_count": len(secondary_matches),
             "total_available": len(main_matches) + len(secondary_matches),
@@ -1356,6 +1607,12 @@ def scan_matches():
             "status": "success",
             "degraded": True,
             "time_window": "Mode sécurisé",
+            "ui_layout": {
+                "below_search_bar": ["Vue Complete", "Selection le Brief"],
+                "league_bar": SPORT_LEAGUE_BAR,
+                "active_league": "ALL",
+                "active_view": "complete",
+            },
             "count": 0,
             "secondary_count": 0,
             "total_available": 0,

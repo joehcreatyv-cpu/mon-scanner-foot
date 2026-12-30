@@ -12,12 +12,12 @@ from google.genai import types
 app = Flask(__name__)
 
 # ==========================================
-# CONFIGURATION FOOTBALL-DATA.ORG + API-NINJAS + MOTEUR IA
+# CONFIGURATION FOOTBALL-DATA.ORG + API-NINJAS GLOBAL + MOTEUR IA
 # ==========================================
 
 FOOTBALL_DATA_API_KEY = os.environ.get(
     "FOOTBALL_DATA_API_KEY",
-    os.environ.get("FD_API_KEY", "6a7f0cc1d0594fe48481f70b3dc9cfe7")
+    os.environ.get("FD_API_KEY", "")
 ).strip()
 FOOTBALL_DATA_BASE_URL = os.environ.get(
     "FOOTBALL_DATA_BASE_URL",
@@ -26,21 +26,33 @@ FOOTBALL_DATA_BASE_URL = os.environ.get(
 
 NINJAS_API_KEY = os.environ.get(
     "NINJAS_API_KEY",
-    os.environ.get("API_NINJAS_KEY", "PBm8FZ8AnSFj30Wjp5Z4LJDclsw7aDxESgMzdgqJ")
+    os.environ.get("API_NINJAS_KEY", "")
 ).strip()
 NINJAS_BASE_URL = os.environ.get(
     "NINJAS_BASE_URL",
     "https://api.api-ninjas.com/v1"
 ).rstrip("/")
 
-US_MAJOR_LEAGUES = ("NFL", "NBA", "MLB", "NHL")
+GLOBAL_SECONDARY_SPORTS = (
+    "BASKETBALL",
+    "HOCKEY",
+    "BASEBALL",
+    "AMERICAN_FOOTBALL",
+    "NBA",
+    "NHL",
+    "MLB",
+    "NFL",
+)
+
 SPORT_LEAGUE_BAR = [
     {"key": "ALL", "label": "Toutes les ligues", "sport": "MULTI"},
     {"key": "FOOTBALL", "label": "Football", "sport": "FOOTBALL"},
-    {"key": "NFL", "label": "NFL", "sport": "NFL"},
+    {"key": "BASKETBALL", "label": "Basket (Global)", "sport": "BASKETBALL"},
     {"key": "NBA", "label": "NBA", "sport": "NBA"},
-    {"key": "MLB", "label": "MLB", "sport": "MLB"},
+    {"key": "HOCKEY", "label": "Hockey (Global)", "sport": "HOCKEY"},
     {"key": "NHL", "label": "NHL", "sport": "NHL"},
+    {"key": "NFL", "label": "NFL", "sport": "NFL"},
+    {"key": "MLB", "label": "MLB", "sport": "MLB"},
 ]
 
 # Codes par défaut étendus (si /v4/competitions ne répond pas ou est restreint)
@@ -132,7 +144,7 @@ KEY_ABSENCES_DB = {
 }
 
 # ==========================================
-# UTILITAIRES & COUCHE RÉSEAU (FOOTBALL-DATA + API-NINJAS)
+# UTILITAIRES & COUCHE RÉSEAU (FOOTBALL-DATA + API-NINJAS GLOBAL)
 # ==========================================
 
 def safe_int(val, default=0):
@@ -209,7 +221,7 @@ def _ninjas_headers():
     }
 
 def _ninjas_get(path, params=None, timeout=8):
-    """Wrapper HTTP sécurisé pour API-Ninjas (NFL, NBA, MLB, NHL)."""
+    """Wrapper HTTP sécurisé pour API-Ninjas (global, hors football)."""
     global NINJAS_RATE_LIMIT_UNTIL
     if not NINJAS_API_KEY:
         return None
@@ -278,11 +290,12 @@ def _normalize_ninjas_utc(item):
             return dt.isoformat() if dt else raw
     return ""
 
-def normalize_ninjas_us_game(item, league_code):
+def normalize_ninjas_global_game(item, sport_key):
+    """Normalise une rencontre API-Ninjas en préservant le pays et la ligue d'origine."""
     if not isinstance(item, dict):
         return None
 
-    league = league_code.upper()
+    sport = str(sport_key or "OTHER").upper().strip()
     home_obj = item.get("home_team") if isinstance(item.get("home_team"), dict) else item.get("homeTeam")
     away_obj = item.get("away_team") if isinstance(item.get("away_team"), dict) else item.get("awayTeam")
 
@@ -298,50 +311,70 @@ def normalize_ninjas_us_game(item, league_code):
     if ag is None and isinstance(away_obj, dict):
         ag = away_obj.get("score") or away_obj.get("points")
 
+    country = str(
+        item.get("country")
+        or item.get("region")
+        or (item.get("area") or {}).get("name")
+        or "Global"
+    ).strip()
+    league_name = str(
+        item.get("league")
+        or item.get("competition")
+        or item.get("tournament")
+        or sport
+    ).strip()
+
     utc_str = _normalize_ninjas_utc(item)
-    match_id = item.get("game_id") or item.get("id") or f"ninjas-{league}-{home_name}-{away_name}-{utc_str}"
+    match_id = item.get("game_id") or item.get("id") or f"ninjas-{sport}-{home_name}-{away_name}-{utc_str}"
 
     return {
         "id": match_id,
         "utcDate": utc_str,
         "status": _normalize_ninjas_status(item.get("status") or item.get("status_detail")),
-        "area": {"name": "USA", "flag": "🇺🇸"},
-        "competition": {"id": f"NINJAS_{league}", "code": league, "name": league, "type": "LEAGUE"},
-        "homeTeam": {"id": f"{league}_H_{home_name}", "name": home_name, "crest": ""},
-        "awayTeam": {"id": f"{league}_A_{away_name}", "name": away_name, "crest": ""},
+        "area": {"name": country, "flag": str((item.get("area") or {}).get("flag") or "")},
+        "competition": {"id": f"NINJAS_{sport}", "code": sport, "name": league_name, "type": "LEAGUE"},
+        "homeTeam": {"id": f"{sport}_H_{home_name}", "name": home_name, "crest": ""},
+        "awayTeam": {"id": f"{sport}_A_{away_name}", "name": away_name, "crest": ""},
         "score": {"fullTime": {"home": hg, "away": ag}},
-        "_sport": league,
+        "_sport": sport,
         "_source": "api-ninjas",
     }
 
-def fetch_ninjas_major_matches(date_from, date_to, leagues=US_MAJOR_LEAGUES):
-    """API-Ninjas secondaire dédiée exclusivement aux ligues majeures US : NFL, NBA, MLB, NHL."""
+def fetch_ninjas_global_matches(date_from, date_to, sports=GLOBAL_SECONDARY_SPORTS):
+    """API-Ninjas secondaire globale (hors Football-Data.org)."""
     global NINJAS_MATCHES_CACHE, NINJAS_CACHE_UNTIL
     if not NINJAS_API_KEY:
         return []
 
     start_day = date_from.astimezone(timezone.utc).date()
     end_day = date_to.astimezone(timezone.utc).date()
-    requested = tuple(sorted(s.upper() for s in (leagues or US_MAJOR_LEAGUES) if s.upper() in US_MAJOR_LEAGUES))
+    requested = tuple(sorted(
+        s.upper().strip() for s in (sports or GLOBAL_SECONDARY_SPORTS)
+        if s.upper().strip() not in ("FOOTBALL", "SOCCER")
+    ))
     if not requested:
-        requested = US_MAJOR_LEAGUES
+        return []
 
     cache_key = (start_day.isoformat(), end_day.isoformat(), requested)
     now = time.time()
     if cache_key in NINJAS_MATCHES_CACHE and now < NINJAS_CACHE_UNTIL.get(cache_key, 0.0):
         return NINJAS_MATCHES_CACHE[cache_key]
 
-    endpoints_by_league = {
-        "NFL": ("nflgames",),
+    endpoints_by_sport = {
+        "BASKETBALL": ("basketballgames", "nbagames"),
         "NBA": ("nbagames", "basketballgames"),
-        "MLB": ("mlbgames", "baseballgames"),
+        "HOCKEY": ("hockeygames", "nhlgames"),
         "NHL": ("nhlgames", "hockeygames"),
+        "BASEBALL": ("baseballgames", "mlbgames"),
+        "MLB": ("mlbgames", "baseballgames"),
+        "AMERICAN_FOOTBALL": ("nflgames",),
+        "NFL": ("nflgames",),
     }
 
     normalized = []
-    for league in requested:
+    for sport in requested:
         payload = None
-        for ep in endpoints_by_league.get(league, ()):
+        for ep in endpoints_by_sport.get(sport, ()):
             payload = _ninjas_get(
                 f"/{ep}",
                 params={"date": start_day.isoformat()} if start_day == end_day else None,
@@ -353,7 +386,7 @@ def fetch_ninjas_major_matches(date_from, date_to, leagues=US_MAJOR_LEAGUES):
             (payload or {}).get("games") or (payload or {}).get("matches") or (payload or {}).get("data") or []
         )
         for row in rows:
-            norm = normalize_ninjas_us_game(row, league)
+            norm = normalize_ninjas_global_game(row, sport)
             if not norm:
                 continue
             dt = parse_iso_utc(norm.get("utcDate"))
@@ -361,7 +394,7 @@ def fetch_ninjas_major_matches(date_from, date_to, leagues=US_MAJOR_LEAGUES):
                 continue
             normalized.append(norm)
 
-    print(f"[NINJAS US] {len(normalized)} match(es) {requested} entre {start_day} et {end_day}")
+    print(f"[NINJAS GLOBAL] {len(normalized)} match(es) {requested} entre {start_day} et {end_day}")
     NINJAS_MATCHES_CACHE[cache_key] = normalized
     NINJAS_CACHE_UNTIL[cache_key] = time.time() + 900
     return normalized
@@ -442,15 +475,15 @@ def fetch_football_data_matches(date_from, date_to):
     return matches
 
 def fetch_matches_for_league_filter(date_from, date_to, league_filter="ALL"):
-    """Orchestre Football-Data.org (Football) et API-Ninjas secondaire (NFL, NBA, MLB, NHL)."""
+    """Orchestre Football-Data.org (Football) et API-Ninjas secondaire (Global)."""
     key = str(league_filter or "ALL").upper().strip()
     if key in ("FOOTBALL", "SOCCER"):
         return fetch_football_data_matches(date_from, date_to)
-    if key in US_MAJOR_LEAGUES:
-        return fetch_ninjas_major_matches(date_from, date_to, leagues=(key,))
+    if key in GLOBAL_SECONDARY_SPORTS:
+        return fetch_ninjas_global_matches(date_from, date_to, sports=(key,))
 
     fd_matches = fetch_football_data_matches(date_from, date_to)
-    ninjas_matches = fetch_ninjas_major_matches(date_from, date_to, leagues=US_MAJOR_LEAGUES)
+    ninjas_matches = fetch_ninjas_global_matches(date_from, date_to, sports=GLOBAL_SECONDARY_SPORTS)
     return list(fd_matches) + list(ninjas_matches)
 
 def get_league_standings(competition_id):
@@ -1149,7 +1182,16 @@ def run_prediction_pipeline(match_raw):
     home_absence_factor = max(0.75, 1.0 - (h_pen * 0.015))
     away_absence_factor = max(0.75, 1.0 - (a_pen * 0.015))
 
-    scale_map = {"NBA": 0.045, "NFL": 0.11, "NHL": 0.85, "MLB": 0.65}
+    scale_map = {
+        "BASKETBALL": 0.045,
+        "NBA": 0.045,
+        "AMERICAN_FOOTBALL": 0.11,
+        "NFL": 0.11,
+        "HOCKEY": 0.85,
+        "NHL": 0.85,
+        "BASEBALL": 0.65,
+        "MLB": 0.65,
+    }
     rate_scale = scale_map.get(sport_code, 1.0)
     base_norm = 1.15 if sport_code == "FOOTBALL" else 1.0
 
@@ -1357,7 +1399,7 @@ def generate_ai_brief():
         user_question = str(payload.get("question") or "").strip()
 
         prompt = f"""
-        Tu es un analyste football expert qui présente "Le Brief".
+        Tu es un analyste sportif expert qui présente "Le Brief".
         Analyse ce match de façon claire, directe et structurée (max 5 lignes) en te basant UNIQUEMENT sur ces données :
         - Rencontre : {match_data.get('home')} vs {match_data.get('away')} ({match_data.get('league')})
         - Forme domicile : {match_data.get('home_form')} | Forme extérieur : {match_data.get('away_form')}
@@ -1480,7 +1522,7 @@ def scan_matches():
             away_name = str(away_team.get("name") or "Extérieur")
             area = m.get("area") or {}
             comp = m.get("competition") or {}
-            country = str(area.get("name") or "International")
+            country = str(area.get("name") or "Global")
             flag = str(area.get("flag") or "")
             league = str(comp.get("name") or "Championnat")
             sport_code = str(m.get("_sport") or comp.get("code") or "FOOTBALL").upper()

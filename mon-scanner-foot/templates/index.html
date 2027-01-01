@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FootScan AI — Le Brief, Autres Rencontres, Avis IA & Historique</title>
+  <title>FootScan JOEH — Le Brief, Autres Rencontres, Avis IA & Historique</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -278,7 +278,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 14px;
-      margin-bottom: 12px;
+      margin-bottom: 24px;
       background: var(--surface);
       border: 1px solid var(--border);
       padding: 12px 16px;
@@ -313,82 +313,6 @@
       font-family: inherit;
       font-size: 0.84rem;
       min-width: 220px;
-    }
-
-    /* Barre dédiée aux catégories / ligues sous la barre de recherche */
-    .sport-bar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 24px;
-      padding: 12px 16px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      box-shadow: var(--shadow);
-    }
-
-    .sport-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .sport-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 9px 15px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface-soft);
-      color: var(--ink);
-      font-family: inherit;
-      font-size: 0.83rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .sport-btn:hover {
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-
-    .sport-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-      box-shadow: 0 6px 16px rgba(255, 77, 28, 0.24);
-    }
-
-    .sport-btn:focus-visible,
-    .tab-btn:focus-visible,
-    .filter-chip:focus-visible,
-    .btn-pill:focus-visible,
-    .btn-ai:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
-    }
-
-    .sport-count {
-      font-size: 0.72rem;
-      padding: 2px 7px;
-      border-radius: 999px;
-      background: rgba(15, 15, 17, 0.09);
-    }
-
-    .sport-btn.active .sport-count {
-      background: rgba(255, 255, 255, 0.22);
-    }
-
-    .sport-status-note {
-      font-size: 0.8rem;
-      color: var(--ink-muted);
-      font-weight: 600;
     }
 
     .section-head {
@@ -438,7 +362,7 @@
       gap: 16px;
     }
 
-    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
     .league-tag {
       display: inline-flex;
@@ -453,18 +377,6 @@
     }
 
     .league-tag img { width: 16px; height: 12px; object-fit: cover; border-radius: 2px; }
-
-    .sport-pill {
-      font-size: 0.7rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding: 4px 9px;
-      border-radius: 999px;
-      background: var(--surface-soft);
-      color: var(--accent);
-      border: 1px solid var(--border);
-    }
 
     .conviction-badge { font-size: 0.74rem; font-weight: 800; padding: 5px 11px; border-radius: 999px; }
     .conv-HIGH { background: var(--high-bg); color: var(--high); }
@@ -481,7 +393,7 @@
     }
 
     .team-box { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-    .team-crest { width: 38px; height: 38px; object-fit: contain; background: var(--surface-soft); padding: 5px; border-radius: 10px; display: grid; place-items: center; }
+    .team-crest { width: 38px; height: 38px; object-fit: contain; background: var(--surface-soft); padding: 5px; border-radius: 10px; }
     .team-name { font-weight: 700; font-size: 0.92rem; line-height: 1.2; }
     .form-pills { font-size: 0.7rem; font-weight: 700; color: var(--ink-muted); }
 
@@ -666,7 +578,7 @@
       <div>
         <div class="eyebrow"><span class="dot"></span> SUPER SCAN + MOTEUR IA + HISTORIQUE</div>
         <h1>LE BRIEF PRINCIPAL, <span>AUTRES MATCHS</span> & RÉSULTATS.</h1>
-        <p>Analyse multi-agents « Le Brief », accès isolé par discipline (Football, NBA, NHL, NFL, MLB), moteur IA interactif et suivi des réussites/échecs.</p>
+        <p>Analyse multi-agents « Le Brief », vue complète des autres rencontres disponibles dans la fenêtre de scan, moteur IA interactif et suivi des réussites/échecs.</p>
         <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
           <button class="btn-pill btn-accent" type="button" onclick="runScan()">Lancer le Super Scan ↗</button>
           <span id="window-badge" class="league-tag">Fenêtre : Chargement...</span>
@@ -705,62 +617,22 @@
       </div>
     </section>
 
-    <!-- BARRE DE VUES & RECHERCHE -->
     <div class="view-bar">
-      <div class="tabs" role="tablist" aria-label="Modes d'affichage">
-        <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-view="BOTH" onclick="switchView('BOTH', this)">Vue Complète</button>
-        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-view="MAIN" onclick="switchView('MAIN', this)">Sélection Le Brief</button>
-        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-view="SECONDARY" onclick="switchView('SECONDARY', this)">Autres Rencontres (2e Partie)</button>
-        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-view="HISTORY" onclick="switchView('HISTORY', this)">Historique & Apprentissage (3e Partie)</button>
+      <div class="tabs">
+        <button class="tab-btn active" type="button" data-view="BOTH" onclick="switchView('BOTH', this)">Vue Complète</button>
+        <button class="tab-btn" type="button" data-view="MAIN" onclick="switchView('MAIN', this)">Sélection Le Brief</button>
+        <button class="tab-btn" type="button" data-view="SECONDARY" onclick="switchView('SECONDARY', this)">Autres Rencontres (2e Partie)</button>
+        <button class="tab-btn" type="button" data-view="HISTORY" onclick="switchView('HISTORY', this)">Historique & Apprentissage (3e Partie)</button>
       </div>
       <input type="text" id="search-input" class="search-input" placeholder="Rechercher équipe ou ligue..." oninput="renderAll()" />
     </div>
-
-    <!-- BARRE DE CATÉGORIES / LIGUES (ACCÈS SÉPARÉ UN À LA FOIS) -->
-    <section class="sport-bar" aria-label="Catégories sportives et ligues">
-      <div class="sport-tabs" role="tablist" aria-label="Choisir une catégorie sportive">
-        <button class="sport-btn active" type="button" role="tab" aria-selected="true" aria-pressed="true" data-sport="ALL" onclick="selectSportCategory('ALL', this)">
-          <span>🌐</span>
-          <span>Toutes</span>
-          <span class="sport-count" id="count-ALL">0</span>
-        </button>
-        <button class="sport-btn" type="button" role="tab" aria-selected="false" aria-pressed="false" data-sport="FOOTBALL" onclick="selectSportCategory('FOOTBALL', this)">
-          <span>⚽</span>
-          <span>Football</span>
-          <span class="sport-count" id="count-FOOTBALL">0</span>
-        </button>
-        <button class="sport-btn" type="button" role="tab" aria-selected="false" aria-pressed="false" data-sport="NBA" onclick="selectSportCategory('NBA', this)">
-          <span>🏀</span>
-          <span>Basket (NBA)</span>
-          <span class="sport-count" id="count-NBA">0</span>
-        </button>
-        <button class="sport-btn" type="button" role="tab" aria-selected="false" aria-pressed="false" data-sport="NHL" onclick="selectSportCategory('NHL', this)">
-          <span>🏒</span>
-          <span>Hockey (NHL)</span>
-          <span class="sport-count" id="count-NHL">0</span>
-        </button>
-        <button class="sport-btn" type="button" role="tab" aria-selected="false" aria-pressed="false" data-sport="NFL" onclick="selectSportCategory('NFL', this)">
-          <span>🏈</span>
-          <span>NFL</span>
-          <span class="sport-count" id="count-NFL">0</span>
-        </button>
-        <button class="sport-btn" type="button" role="tab" aria-selected="false" aria-pressed="false" data-sport="MLB" onclick="selectSportCategory('MLB', this)">
-          <span>⚾</span>
-          <span>MLB</span>
-          <span class="sport-count" id="count-MLB">0</span>
-        </button>
-      </div>
-      <div id="active-sport-note" class="sport-status-note" aria-live="polite">
-        Catégorie active : Toutes les ligues
-      </div>
-    </section>
 
     <!-- PARTIE 1 : SÉLECTION PRINCIPALE -->
     <section id="main-section">
       <div class="section-head">
         <div>
           <div class="eyebrow"><span class="dot"></span> PARTIE 1 • ANALYSE APPROFONDIE</div>
-          <h2>Affiches <span id="brief-sport-title">Le Brief</span></h2>
+          <h2>Affiches <span>Le Brief</span></h2>
         </div>
         <div class="filters">
           <button class="filter-chip active" type="button" data-filter="ALL" onclick="setConvictionFilter('ALL', this)">Tous</button>
@@ -791,7 +663,7 @@
         <span id="secondary-count-badge" class="league-tag">0 rencontre secondaire</span>
       </div>
       <p style="font-size:0.88rem;color:var(--ink-muted);">
-        Toutes les autres rencontres présentes sur la fenêtre de scan (filtrées par catégorie active) avec accès à l'avis IA.
+        Toutes les autres rencontres présentes sur la fenêtre de scan (hors sélection principale) sont regroupées ici avec accès à l'avis IA.
       </p>
 
       <div class="secondary-grid" id="secondary-grid">
@@ -828,46 +700,12 @@
   </main>
 
   <script>
-    const SPORT_LABELS = {
-      ALL: 'Toutes les ligues',
-      FOOTBALL: 'Football',
-      NBA: 'Basket (NBA)',
-      NHL: 'Hockey (NHL)',
-      NFL: 'NFL',
-      MLB: 'MLB'
-    };
-
-    const SPORT_ICONS = {
-      FOOTBALL: '⚽',
-      NBA: '🏀',
-      NHL: '🏒',
-      NFL: '🏈',
-      MLB: '⚾'
-    };
-
     let mainMatches = [];
     let secondaryMatches = [];
     let historyRecords = [];
     let learningSummary = null;
     let currentConviction = 'ALL';
     let currentView = 'BOTH';
-    let currentSport = 'ALL';
-
-    function detectSport(item) {
-      const explicit = String(item?.sport || item?._sport || '').toUpperCase().trim();
-      if (['FOOTBALL', 'SOCCER'].includes(explicit)) return 'FOOTBALL';
-      if (['NBA', 'BASKET', 'BASKETBALL'].includes(explicit)) return 'NBA';
-      if (['NHL', 'HOCKEY'].includes(explicit)) return 'NHL';
-      if (['NFL', 'AMERICAN_FOOTBALL'].includes(explicit)) return 'NFL';
-      if (['MLB', 'BASEBALL'].includes(explicit)) return 'MLB';
-
-      const text = `${item?.league || ''} ${item?.country || ''}`.toLowerCase();
-      if (text.includes('nba') || text.includes('basket')) return 'NBA';
-      if (text.includes('nhl') || text.includes('hockey')) return 'NHL';
-      if (text.includes('nfl')) return 'NFL';
-      if (text.includes('mlb') || text.includes('baseball')) return 'MLB';
-      return 'FOOTBALL';
-    }
 
     function applyTheme(isDark) {
       document.body.classList.toggle('dark-mode', Boolean(isDark));
@@ -906,58 +744,16 @@
       return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
-    function matchesSport(item) {
-      if (currentSport === 'ALL') return true;
-      return detectSport(item) === currentSport;
-    }
-
     function matchesSearch(m, query) {
       if (!query) return true;
-      const sport = detectSport(m);
-      const hay = `${m.home || ''} ${m.away || ''} ${m.league || ''} ${m.country || ''} ${sport}`.toLowerCase();
+      const hay = `${m.home || ''} ${m.away || ''} ${m.league || ''} ${m.country || ''}`.toLowerCase();
       return hay.includes(query);
-    }
-
-    function updateSportCounts() {
-      const pool = [...mainMatches, ...secondaryMatches];
-      const counts = { ALL: pool.length, FOOTBALL: 0, NBA: 0, NHL: 0, NFL: 0, MLB: 0 };
-      pool.forEach(item => {
-        const s = detectSport(item);
-        if (counts[s] !== undefined) counts[s] += 1;
-      });
-
-      Object.keys(counts).forEach(code => {
-        const el = document.getElementById(`count-${code}`);
-        if (el) el.textContent = counts[code];
-      });
-    }
-
-    function selectSportCategory(sportCode, btn) {
-      currentSport = sportCode;
-      document.querySelectorAll('.sport-btn').forEach(b => {
-        const isActive = b === btn || b.dataset.sport === sportCode;
-        b.classList.toggle('active', isActive);
-        b.setAttribute('aria-selected', String(isActive));
-        b.setAttribute('aria-pressed', String(isActive));
-      });
-
-      const label = SPORT_LABELS[sportCode] || sportCode;
-      const note = document.getElementById('active-sport-note');
-      const titleSpan = document.getElementById('brief-sport-title');
-      if (note) note.textContent = `Catégorie active : ${label}`;
-      if (titleSpan) titleSpan.textContent = sportCode === 'ALL' ? 'Le Brief' : `Le Brief • ${label}`;
-
-      // Re-synchronise avec le backend pour la catégorie sélectionnée tout en gardant le rendu instantané
-      runScan(true);
     }
 
     function switchView(view, btn) {
       currentView = view;
-      document.querySelectorAll('.tab-btn').forEach(b => {
-        const isActive = b === btn;
-        b.classList.toggle('active', isActive);
-        b.setAttribute('aria-selected', String(isActive));
-      });
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
 
       document.getElementById('main-section').style.display = (view === 'BOTH' || view === 'MAIN') ? 'block' : 'none';
       document.getElementById('secondary-section').style.display = (view === 'BOTH' || view === 'SECONDARY') ? 'block' : 'none';
@@ -992,21 +788,17 @@
       const convEl = document.getElementById('spotlight-conv');
       const pickEl = document.getElementById('spotlight-pick');
 
-      const scoped = matches.filter(matchesSport);
-      const source = scoped.length ? scoped : matches;
-
-      if (!source.length) {
-        card.innerHTML = '<h3>Scan prêt</h3><p>Aucune affiche pour cette catégorie dans la fenêtre active.</p>';
+      if (!matches.length) {
+        card.innerHTML = '<h3>Scan prêt</h3><p>Consultez la partie « Autres Rencontres » ou « Historique » pour voir les matchs et résultats.</p>';
         convEl.textContent = 'Conviction : —';
         pickEl.textContent = '—';
         return;
       }
 
-      const top = source[0];
-      const sport = detectSport(top);
+      const top = matches[0];
       const firstPoint = (top.brief_points && top.brief_points[0]) ? top.brief_points[0] : 'Analyse statistique disponible.';
       card.innerHTML = `
-        <span style="font-size:0.76rem;color:rgba(255,255,255,0.75);">${SPORT_ICONS[sport] || '🏆'} ${SPORT_LABELS[sport] || sport} • ${top.league} • ${formatLocalTime(top.utc_date, top.time)}</span>
+        <span style="font-size:0.76rem;color:rgba(255,255,255,0.75);">${top.country} • ${top.league} • ${formatLocalTime(top.utc_date, top.time)}</span>
         <h3>${top.home} vs ${top.away}</h3>
         <p>${firstPoint}</p>
       `;
@@ -1053,22 +845,19 @@
       const filtered = mainMatches.filter(m => {
         const matchConv = currentConviction === 'ALL' || m.conviction_code === currentConviction;
         const matchCountry = selectedCountry === 'ALL' || m.country === selectedCountry;
-        return matchesSport(m) && matchConv && matchCountry && matchesSearch(m, query);
+        return matchConv && matchCountry && matchesSearch(m, query);
       });
 
       if (!filtered.length) {
-        const label = SPORT_LABELS[currentSport] || currentSport;
-        grid.innerHTML = `<div class="state-box"><p>Aucune affiche principale pour <strong>${label}</strong> avec ces filtres.</p></div>`;
+        grid.innerHTML = `<div class="state-box"><p>Aucune affiche principale ne correspond à ces filtres.</p></div>`;
         return;
       }
 
       grid.innerHTML = filtered.map(m => {
-        const sport = detectSport(m);
         const localTime = formatLocalTime(m.utc_date, m.time);
-        const flagHtml = m.flag && m.flag.startsWith('http') ? `<img src="${m.flag}" alt="${m.country}">` : '';
-        const fallbackIcon = SPORT_ICONS[sport] || '🏆';
-        const homeCrest = m.home_crest ? `<img class="team-crest" src="${m.home_crest}" alt="${m.home}">` : `<div class="team-crest">${fallbackIcon}</div>`;
-        const awayCrest = m.away_crest ? `<img class="team-crest" src="${m.away_crest}" alt="${m.away}">` : `<div class="team-crest">${fallbackIcon}</div>`;
+        const flagHtml = m.flag ? `<img src="${m.flag}" alt="${m.country}">` : '';
+        const homeCrest = m.home_crest ? `<img class="team-crest" src="${m.home_crest}" alt="${m.home}">` : `<div class="team-crest">⚽</div>`;
+        const awayCrest = m.away_crest ? `<img class="team-crest" src="${m.away_crest}" alt="${m.away}">` : `<div class="team-crest">⚽</div>`;
 
         const pointsHtml = (m.brief_points || []).map(pt => {
           const isWarn = String(pt).toLowerCase().includes('vigilance') || String(pt).toLowerCase().includes('piège');
@@ -1080,10 +869,7 @@
           <article class="match-card">
             <div>
               <div class="card-top">
-                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                  <span class="sport-pill">${fallbackIcon} ${sport}</span>
-                  <span class="league-tag">${flagHtml} ${m.league}</span>
-                </div>
+                <span class="league-tag">${flagHtml} ${m.league}</span>
                 <span class="conviction-badge conv-${convCode}">${m.conviction_level || 'Un petit doute'}</span>
               </div>
 
@@ -1141,23 +927,21 @@
       const badge = document.getElementById('secondary-count-badge');
       const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
 
-      const filteredSec = secondaryMatches.filter(m => matchesSport(m) && matchesSearch(m, query));
+      const filteredSec = secondaryMatches.filter(m => matchesSearch(m, query));
       badge.textContent = `${filteredSec.length} rencontre(s) affichée(s)`;
 
       if (!filteredSec.length) {
-        const label = SPORT_LABELS[currentSport] || currentSport;
-        secGrid.innerHTML = `<div class="state-box"><p>Aucune autre rencontre pour <strong>${label}</strong> dans cette fenêtre.</p></div>`;
+        secGrid.innerHTML = `<div class="state-box"><p>Aucune autre rencontre disponible dans cette fenêtre pour le moment.</p></div>`;
         return;
       }
 
       secGrid.innerHTML = filteredSec.map(m => {
-        const sport = detectSport(m);
         const localTime = formatLocalTime(m.utc_date, m.time);
         const convCode = m.conviction_code || 'CAUTION';
         return `
           <div class="sec-card">
             <div class="sec-top">
-              <span>${SPORT_ICONS[sport] || '🏆'} ${sport} • ${m.league || 'Match'}</span>
+              <span>${m.country || 'Intl'} • ${m.league || 'Match'}</span>
               <span>${localTime}</span>
             </div>
             <div class="sec-teams">${m.home} vs ${m.away}</div>
@@ -1207,15 +991,14 @@
         `;
       }).join('');
 
-      const filteredHistory = (Array.isArray(historyRecords) ? historyRecords : []).filter(r => matchesSport(r) && matchesSearch(r, query));
+      const filteredHistory = (Array.isArray(historyRecords) ? historyRecords : []).filter(r => matchesSearch(r, query));
 
       if (!filteredHistory.length) {
-        grid.innerHTML = `<div class="state-box"><p>Aucun événement archivé pour cette catégorie.</p></div>`;
+        grid.innerHTML = `<div class="state-box"><p>Aucun événement archivé pour le moment. Les sélections du Brief apparaîtront ici avec leurs résultats dès qu'ils seront terminés.</p></div>`;
         return;
       }
 
       grid.innerHTML = filteredHistory.map(r => {
-        const sport = detectSport(r);
         const outcome = r.outcome || 'PENDING';
         const statusLabel = outcome === 'WIN' ? '✅ Réussi' : (outcome === 'LOSS' ? '❌ Raté' : '⏳ En attente');
         const statusColor = outcome === 'WIN' ? 'var(--high)' : (outcome === 'LOSS' ? 'var(--caution)' : 'var(--ink-muted)');
@@ -1226,7 +1009,7 @@
         return `
           <div class="sec-card">
             <div class="sec-top">
-              <span>${SPORT_ICONS[sport] || '🏆'} ${r.league || 'Match'} • ${localTime}</span>
+              <span>${r.league || 'Match'} • ${localTime}</span>
               <span style="color:${statusColor};font-weight:800;">${statusLabel}</span>
             </div>
             <div class="sec-teams">${r.home || 'Domicile'} vs ${r.away || 'Extérieur'}</div>
@@ -1244,21 +1027,17 @@
     }
 
     function renderAll() {
-      updateSportCounts();
       renderMainMatches();
       renderSecondaryMatches();
       renderHistory();
     }
 
-    async function runScan(silentGrid = false) {
+    async function runScan() {
       const grid = document.getElementById('matches-grid');
-      if (!silentGrid) {
-        grid.innerHTML = `<div class="state-box"><div class="spinner"></div><p>Scan en cours...</p></div>`;
-      }
+      grid.innerHTML = `<div class="state-box"><div class="spinner"></div><p>Scan en cours...</p></div>`;
 
       try {
-        const params = new URLSearchParams({ league: currentSport });
-        const res = await fetch(`/api/scan?${params.toString()}`);
+        const res = await fetch('/api/scan');
         const data = await res.json();
 
         mainMatches = Array.isArray(data.matches) ? data.matches : [];
@@ -1279,13 +1058,12 @@
         mainMatches = [];
         secondaryMatches = [];
         grid.innerHTML = `<div class="state-box"><p style="font-weight:700;">Scan temporairement indisponible — réessaie dans un instant.</p></div>`;
-        updateSportCounts();
         renderSecondaryMatches();
         renderHistory();
       }
     }
 
-    document.addEventListener('DOMContentLoaded', () => runScan(false));
+    document.addEventListener('DOMContentLoaded', runScan);
   </script>
 </body>
 </html>
